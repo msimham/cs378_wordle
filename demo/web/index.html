@@ -18,7 +18,7 @@
            padding: 12px 20px; border-bottom: 1px solid var(--border); }
   header h1 { font-size: 17px; margin: 0; letter-spacing: .5px; }
   #clock { font-variant-numeric: tabular-nums; color: var(--muted); }
-  main { max-width: 1060px; margin: 24px auto; padding: 0 16px; }
+  main { max-width: 1340px; margin: 24px auto; padding: 0 16px; }
   .hidden { display: none !important; }
   .muted { color: var(--muted); }
   .err { color: var(--err); min-height: 1.4em; }
@@ -53,6 +53,11 @@
   .kb button.wide { width: 62px; font-size: 12px; }
   .secret { display: flex; gap: 6px; margin: 8px 0 20px; }
   .secret .tile { width: 52px; height: 52px; }
+  .demo { background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--yellow);
+          border-radius: 6px; padding: 10px 16px; margin: 0 0 20px; }
+  .demo p { margin: 0 0 4px; } .demo ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+  .row.diff { outline: 2px solid var(--err); outline-offset: 2px; border-radius: 2px; }
+  .outro { margin-top: 20px; max-width: 900px; }
 </style>
 </head>
 <body>
@@ -62,6 +67,8 @@
     <button id="palette" title="Toggle color palette">colors</button></div>
 </header>
 <main>
+  <section id="demo" class="demo hidden"><p class="cap" id="demotitle"></p><ul id="demointro"></ul></section>
+
   <section id="join">
     <p>Race the bot (and anyone else who opens this page) on the same hidden word.
        Fewest guesses wins; equal guesses is a draw.</p>
@@ -83,6 +90,11 @@
         <div class="board" id="board"></div>
         <p class="err" id="msg"></p>
       </div>
+      <div id="checkcol" class="hidden">
+        <p class="cap">CORRECT COLORS <span>· real game.rules.feedback</span></p>
+        <div class="board" id="checkboard"></div>
+        <p class="note" id="checknote"></p>
+      </div>
       <div>
         <p class="cap" id="botcap"></p>
         <div class="board" id="botboard"></div>
@@ -101,6 +113,9 @@
     <div class="secret" id="secret"></div>
     <div class="layout" style="justify-content:flex-start">
       <div><p class="cap" id="finalcap"></p><div class="board" id="finalboard"></div></div>
+      <div id="finalcheckcol" class="hidden">
+        <p class="cap">CORRECT COLORS <span>· real game.rules.feedback</span></p>
+        <div class="board" id="finalcheckboard"></div><p class="note" id="finalchecknote"></p></div>
       <div><p class="cap" id="finalbotcap"></p><div class="board" id="finalbotboard"></div>
         <p class="note" id="finalbotnote"></p></div>
       <div class="panel"><h2>RESULTS</h2>
@@ -108,6 +123,7 @@
         <p class="muted" style="font-size:12px;margin:10px 0 0">Ranked by the server. Same place means a tie.</p>
       </div>
     </div>
+    <div class="demo outro hidden" id="outro"><p class="cap">WHAT HAPPENED</p><ul id="outrolist"></ul></div>
   </section>
 
   <section id="error" class="hidden"><h2 class="err" id="errtext"></h2></section>
@@ -120,6 +136,9 @@ const S = { name: "", phase: "join", history: [], buf: "", pending: false, oppon
             endAt: null, results: null, secret: null, mode: "server",
             bot: { name: "bot", visible: false, history: [], patterns: [], gave_up: null } };
 let ws = null;
+// What this demo is (/demo.json): title, intro, and extras. check_secret: also draw the
+// correct colors for your guesses (demo 2's server colors with a buggy feedback).
+let DEMO = { title: "", intro: [], check_secret: null, outro: [] };
 
 // Same rules as game/rules.py: base-3 pattern, first letter most significant.
 function colors(code) {
@@ -127,7 +146,7 @@ function colors(code) {
   for (let i = 0; i < 5; i++) { out.push(code % 3); code = Math.floor(code / 3); }
   return out.reverse();
 }
-function feedback(guess, answer) {  // only used in the server's "client" feedback mode
+function feedback(guess, answer) {  // the real rules: the server's "client" feedback mode, and demo 2's check
   const c = [0, 0, 0, 0, 0], left = {};
   for (let i = 0; i < 5; i++) {
     if (guess[i] === answer[i]) c[i] = 2; else left[answer[i]] = (left[answer[i]] || 0) + 1;
@@ -164,6 +183,34 @@ async function fetchBot() {
     S.bot = { history: [], patterns: [], gave_up: null, ...v };
   } catch (e) { /* server gone after the race: keep what we have */ }
   render();
+}
+
+async function fetchDemo() {
+  try { DEMO = { ...DEMO, ...(await (await fetch("/demo.json", { cache: "no-store" })).json()) }; }
+  catch (e) { /* not a demo server: no banner */ }
+  $("demo").classList.toggle("hidden", !DEMO.title);
+  $("demotitle").textContent = (DEMO.title || "").toUpperCase();
+  $("demointro").innerHTML = DEMO.intro.map(l => `<li>${esc(l)}</li>`).join("");
+  $("outrolist").innerHTML = DEMO.outro.map(l => `<li>${esc(l)}</li>`).join("");
+  render();
+}
+
+const PAT = code => colors(code).map(c => "-YG"[c]).join("");
+
+// Demo 2: the correct colors of each of your guesses beside the server's (buggy) ones;
+// rows where they differ are outlined on both boards.
+function drawCheck(col, el, note, yours) {
+  const on = !!DEMO.check_secret;
+  col.classList.toggle("hidden", !on);
+  if (!on) return;
+  const right = S.history.map(([w]) => [w, feedback(w, DEMO.check_secret)]);
+  drawBoard(el, right);
+  const diff = S.history.map(([, c], i) => c !== right[i][1] ? i : -1).filter(i => i >= 0);
+  for (const i of diff) { el.children[i].classList.add("diff"); yours.children[i].classList.add("diff"); }
+  note.textContent = !S.history.length ? "Your guesses appear here with the colors the real feedback gives."
+    : !diff.length ? "So far the server's colors match the real ones."
+    : "The server is wrong on " + diff.map(i =>
+        `${S.history[i][0].toUpperCase()} (says ${PAT(S.history[i][1])}, correct is ${PAT(right[i][1])})`).join(", ") + ".";
 }
 
 function fail(reason) { $("errtext").textContent = reason; show("error"); }
@@ -227,6 +274,7 @@ function render() {
     drawBoard($("board"), S.history, !finished());
     $("guessno").innerHTML = finished() ? "YOU <span>· waiting for the others to finish</span>"
                                         : `YOU <span>· guess ${S.history.length + 1} of 6</span>`;
+    drawCheck($("checkcol"), $("checkboard"), $("checknote"), $("board"));
     drawBot($("botcap"), $("botboard"), $("botnote"));
     $("racenote").textContent = (S.bot.visible ? "The bot's words are shown (--show-bot)."
                                                : "You see the bot's colors, not its words.") +
@@ -234,7 +282,7 @@ function render() {
     const k = botShown();
     const rows = [["you", S.history.length, solved(), false, finished()],
                   ...Object.entries(S.opponents).map(([n, o]) => n === S.bot.name
-                    ? [n, Math.min(o.guesses, k), o.solved && o.guesses <= k, o.left, false]
+                    ? [n, Math.min(o.guesses, k), o.solved && o.guesses <= k, o.left && o.guesses <= k, false]
                     : [n, o.guesses, o.solved, o.left, false])];
     $("standings").innerHTML = rows.map(([n, used, sv, left, out]) => {
       const [status, cls] = sv ? [`✓ solved in ${used}`, "ok"] : left ? ["left", "err"]
@@ -248,6 +296,8 @@ function render() {
     for (const ch of S.secret) $("secret").appendChild(tile(ch, 2));
     $("finalcap").innerHTML = `YOU <span>· ${S.history.length} guess${S.history.length === 1 ? "" : "es"}</span>`;
     drawBoard($("finalboard"), S.history);
+    drawCheck($("finalcheckcol"), $("finalcheckboard"), $("finalchecknote"), $("finalboard"));
+    $("outro").classList.toggle("hidden", !DEMO.outro.length);
     drawBot($("finalbotcap"), $("finalbotboard"), $("finalbotnote"));
     $("ranking").innerHTML = "<tr><th>RANK</th><th>PLAYER</th><th>GUESSES</th><th></th></tr>" +
       S.results.map(r => `<tr${r.name === S.name ? ' style="font-weight:700"' : ""}>` +
@@ -265,7 +315,7 @@ function drawBot(cap, el, note) {
   cap.innerHTML = `${esc(b.name).toUpperCase()} <span>· ${state}</span>`;
   drawBoard(el, (b.visible ? b.history : b.patterns.map(c => ["", c])).slice(0, k));
   note.textContent = n > k ? "The bot's next row appears when you make your next guess."
-    : b.gave_up ? `The bot gave up: ${b.gave_up}.`
+    : b.gave_up ? `The bot gave up: ${b.gave_up.split(": [")[0]}.`
     : b.visible ? "" : "The bot's words are revealed when the race ends.";
 }
 
@@ -318,6 +368,7 @@ setInterval(() => {
 }, 200);
 const q = new URLSearchParams(location.search).get("name");
 if (q) $("name").value = q;
+fetchDemo();
 </script>
 </body>
 </html>

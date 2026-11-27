@@ -24,6 +24,8 @@ yours: its colors fill in live as it guesses, but its words stay hidden until th
 ends, and then both boards are shown in full. With `--players 3`, a friend joins
 by opening the same page (from another laptop, add `--host 0.0.0.0` and use
 `http://<IP>:8765`). When the race ends, the script prints the bot's board and the ranking.
+The page shows each demo's title and instructions at the top and, after the race, what
+happened. Demos 2 and 3 add their own pieces, described in their sections below.
 
 Every claim also has a test (`tests/test_demo.py`, which also runs in `./check.sh`).
 
@@ -93,6 +95,11 @@ with the buggy `feedback()`. The secret is MACHO. Guess SCAPA and the TUI shows 
 (the last A yellow) where the correct colors are `-YY--`: the same wrong result the check
 named. The bot gets wrong colors too, so it soon finds that no answer fits and leaves.
 
+**In the browser** (`python -m demo.catch_bug --web`): beside your board is a
+**correct colors** board. It shows your guesses with the real `feedback()`, and rows where
+the server's colors are wrong are outlined on both boards. After SCAPA it says
+`The server is wrong on SCAPA (says -Y--Y, correct is -YY--)`.
+
 `./check.sh` runs the full version, covering all 30,030,180 pairs.
 `python -m checks mutation` repeats this for 6 different bugs, and every one is caught.
 
@@ -113,6 +120,9 @@ guess but not an answer. The live race uses it as the server's secret.
   nonsense.
 - In the TUI the bot is marked "left" (a forfeit). You play on, and you can still win by
   guessing QAJAQ. The script then prints the bot's 4 guesses and why it stopped.
+- In the browser (`python -m demo.cannot_handle --web`), the bot's board shows its 4 guesses
+  and "The bot gave up: no answer is consistent with this history". After the race, the
+  page explains why, along with the softer limit below.
 - `game.rules.pick_secret()` only picks real answers, so this needs a hand-set secret, such
   as a newer NYT word, which the proposal left out of scope.
 

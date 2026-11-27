@@ -44,8 +44,12 @@ def _http(body: bytes, content_type: str) -> Response:
 class LiveRace:
     def __init__(self, secret: str, *, players: int = 2, host: str = "localhost",
                  port: int = 8765, bot_name: str = "bot", feedback=None,
-                 show_bot: bool = False, linger: float = 0) -> None:
+                 show_bot: bool = False, linger: float = 0, page: dict | None = None) -> None:
         self.secret = secret
+        # What the browser shows about this demo (/demo.json): its title and intro, and
+        # demo-specific extras ("check_secret" = show the correct colors beside yours,
+        # "outro" = lines shown once the race is over).
+        self.page = page or {}
         self.linger = linger  # seconds to keep serving after the race, so a browser can
                               # still fetch the bot's board for the end-of-race reveal
         # The browser shows the bot's colors live and its words once the race ends;
@@ -111,6 +115,8 @@ class LiveRace:
         path = request.path.split("?")[0]
         if path in ("/", "/index.html"):
             return _http(PAGE.read_bytes(), "text/html; charset=utf-8")
+        if path == "/demo.json":
+            return _http(json.dumps(self.page).encode(), "application/json")
         if path == "/bot.json":
             return _http(json.dumps(self.bot_view()).encode(), "application/json")
         return connection.respond(404, "not found\n")
@@ -179,14 +185,16 @@ def default_name() -> str:
 
 def play_live(secret: str, *, name: str, players: int, host: str, port: int,
               intro: list[str], feedback=None, web: bool = False,
-              show_bot: bool = False) -> LiveRace | None:
+              show_bot: bool = False, title: str = "", page: dict | None = None) -> LiveRace | None:
     """Host the race, open the TUI (or the browser, with web) for `name`, and print both
-    boards and the ranking after."""
+    boards and the ranking after. In the browser the page shows `title` and `intro`, plus
+    `page`'s extras (see LiveRace)."""
     if name == "bot":
         raise SystemExit("--name can't be 'bot' (that's the bot's name)")
     if web or show_bot:
         return _play_web(secret, name=name, players=players, host=host, port=port,
-                         intro=intro, feedback=feedback, show_bot=show_bot)
+                         intro=intro, feedback=feedback, show_bot=show_bot,
+                         page={"title": title, "intro": intro, **(page or {})})
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise SystemExit("the live demo needs a terminal to play in; use --scripted to just print")
     live = LiveRace(secret, players=players, host=host, port=port, feedback=feedback)
@@ -216,9 +224,10 @@ def play_live(secret: str, *, name: str, players: int, host: str, port: int,
 
 
 def _play_web(secret: str, *, name: str, players: int, host: str, port: int,
-              intro: list[str], feedback=None, show_bot: bool = False) -> LiveRace | None:
+              intro: list[str], feedback=None, show_bot: bool = False,
+              page: dict | None = None) -> LiveRace | None:
     live = LiveRace(secret, players=players, host=host, port=port, feedback=feedback,
-                    show_bot=show_bot, linger=3)
+                    show_bot=show_bot, linger=3, page=page)
     try:
         live.start()
     except OSError as e:

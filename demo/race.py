@@ -49,7 +49,8 @@ def main(argv=None) -> int:
     if not args.scripted:
         banner("DEMO 1: a real race on localhost: you vs. the bot")
         live = play_live(secret, name=args.name, players=args.players, host=args.host,
-                         port=args.port, web=args.web, show_bot=args.show_bot, intro=[
+                         port=args.port, web=args.web, show_bot=args.show_bot,
+                         title="Demo 1: a real race on localhost", intro=[
                              "The bot joins over websockets like any player, and you race it.",
                              "Fewest guesses wins. The bot is fast, so it'll be waiting for you."])
         return 0 if live else 1

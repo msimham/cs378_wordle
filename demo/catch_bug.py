@@ -70,7 +70,14 @@ def main(argv=None) -> int:
 
     banner("DEMO 2, live: the same bug in a real game on localhost")
     live = play_live("macho", name=args.name, players=args.players, host=args.host,
-                     port=args.port, web=args.web, show_bot=args.show_bot, feedback=buggy_feedback, intro=[
+                     port=args.port, web=args.web, show_bot=args.show_bot, feedback=buggy_feedback,
+                     title="Demo 2: the injected bug in a real game",
+                     page={"check_secret": "macho", "outro": [
+                         "The check named this pair before the game started: "
+                         "SCAPA vs MACHO, feedback says -Y--Y, correct is -YY--.",
+                         "Selby replay: 93 mismatches. Bot's table: about 16,600 of 300,000 sampled pairs.",
+                         "Real game.rules.feedback: 0 mismatches. ./check.sh checks all 30,030,180 pairs."]},
+                     intro=[
                          "This server colors guesses with the buggy feedback. The secret is MACHO.",
                          "Guess SCAPA: the buggy server shows -Y--Y (A yellow at the end),",
                          "but the correct colors are -YY-- (C and the first A yellow).",

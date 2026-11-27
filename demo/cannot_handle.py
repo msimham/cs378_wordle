@@ -45,7 +45,16 @@ def main(argv=None) -> int:
           f"one of the 2,315 answers? {secret in rules.ANSWERS}\n")
     if not args.scripted:
         live = play_live(secret, name=args.name, players=args.players, host=args.host,
-                         port=args.port, web=args.web, show_bot=args.show_bot, intro=[
+                         port=args.port, web=args.web, show_bot=args.show_bot,
+                         title="Demo 3: a case the bot cannot handle",
+                         page={"outro": [
+                             f"{secret.upper()} is a legal guess but not one of the 2,315 answers. "
+                             "The bot only considers those, so once no answer fits the colors it "
+                             "stops (ValueError) and leaves instead of guessing nonsense.",
+                             "pick_secret() only picks real answers, so this needs a hand-set "
+                             "secret, such as a newer NYT word.",
+                             *softer_limit_lines()]},
+                         intro=[
                              f"The server's secret is {secret.upper()}, which isn't one of the answers.",
                              "Watch the bot's row in the race panel: after a few guesses it leaves (a forfeit).",
                              f"You can still win by guessing {secret.upper()}."])
@@ -67,15 +76,23 @@ def main(argv=None) -> int:
     return 0
 
 
-def print_softer_limit() -> None:
+def softer_limit_lines() -> list[str]:
     # A second, softer limit: greedy one-step entropy is not optimal.
     games = {g["answer"]: g["guesses"] for g in json.loads(RESULTS.read_text())["results"]["games"]}
     selby = {p[-1][0]: p for p in parse(TREE.read_text().splitlines())}
     total = sum(len(g) for g in games.values())
-    print(f"\n  Also: greedy is not optimal. Total {total} guesses vs. the proven optimum 7920.")
+    lines = [f"Also: greedy is not optimal. Total {total} guesses vs. the proven optimum 7920."]
     for word in ("waver",):  # the bot's only 6-guess word
-        print(f"    {word.upper()}: bot {len(games[word])} guesses ({' '.join(games[word])}), "
-              f"Selby's tree {len(selby[word])} ({' '.join(g for g, _ in selby[word])})")
+        lines.append(f"{word.upper()}: bot {len(games[word])} guesses ({' '.join(games[word])}), "
+                     f"Selby's tree {len(selby[word])} ({' '.join(g for g, _ in selby[word])})")
+    return lines
+
+
+def print_softer_limit() -> None:
+    first, *rest = softer_limit_lines()
+    print(f"\n  {first}")
+    for line in rest:
+        print(f"    {line}")
 
 
 if __name__ == "__main__":

@@ -174,6 +174,29 @@ def test_browser_sees_bot_colors_live_and_its_words_only_after_the_race():
     assert live.wait(10)
 
 
+def test_browser_gets_the_demo_page_info():
+    import json
+    import urllib.request
+
+    page = {"title": "Demo 2", "intro": ["guess SCAPA"], "check_secret": "macho", "outro": ["x"]}
+    live = LiveRace("macho", host="127.0.0.1", port=0, feedback=catch_bug.buggy_feedback, page=page)
+    live.start()
+    with urllib.request.urlopen(live.web_url + "/demo.json", timeout=5) as r:
+        assert json.load(r) == page
+    live.stop()
+    plain = LiveRace("axion", host="127.0.0.1", port=0)
+    plain.start()
+    with urllib.request.urlopen(plain.web_url + "/demo.json", timeout=5) as r:
+        assert json.load(r) == {}  # no secret leaks for a plain race
+    plain.stop()
+
+
+def test_demo3_page_explains_the_forfeit():
+    from demo import cannot_handle
+    lines = cannot_handle.softer_limit_lines()
+    assert "8020" in lines[0] and lines[1].startswith("WAVER: bot 6 guesses")
+
+
 def test_live_race_reports_a_busy_port():
     first = LiveRace("axion", host="127.0.0.1", port=0)
     first.start()
