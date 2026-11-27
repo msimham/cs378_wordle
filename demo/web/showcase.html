@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wordle Race: demos</title>
+<style>
+  :root { --bg: #121214; --panel: #1B1B1F; --border: #2A2A2E; --text: #E6E6E8;
+          --muted: #9A9AA2; --green: #538D4E; --yellow: #B59F3B; --err: #F2A35E; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  header { padding: 12px 20px; border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: .5px; }
+  main { max-width: 1040px; margin: 32px auto; padding: 0 16px; }
+  .lead { color: var(--muted); max-width: 720px; margin: 0 0 28px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-top: 3px solid var(--green);
+          border-radius: 6px; padding: 18px; display: flex; flex-direction: column; }
+  .card:nth-child(2) { border-top-color: var(--yellow); }
+  .card:nth-child(3) { border-top-color: var(--err); }
+  .card .n { font-size: 12px; letter-spacing: 1px; color: var(--muted); font-weight: 700; margin: 0; }
+  .card h2 { font-size: 18px; margin: 4px 0 10px; }
+  .card p { margin: 0 0 8px; color: var(--muted); }
+  .card .plays { font-size: 13px; }
+  .card code { color: var(--text); }
+  button { margin-top: auto; background: var(--green); color: #fff; border: 0; border-radius: 4px;
+           font: inherit; font-weight: 700; cursor: pointer; padding: 12px 16px; }
+  .card:nth-child(2) button { background: var(--yellow); }
+  .card:nth-child(3) button { background: #B5653B; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .err { color: var(--err); min-height: 1.5em; margin-top: 18px; }
+</style>
+</head>
+<body>
+<header><h1>WORDLE RACE <span style="color:var(--muted)">· demos</span></h1></header>
+<main>
+  <p class="lead">Each button starts that demo's real race on localhost: the real race server,
+    with the real bot playing over websockets. The race page then plays your side by itself,
+    typing a scripted set of guesses, so you only have to watch. The bot's colors fill in as
+    "you" guess, and its words are revealed when the race ends.</p>
+  <div class="cards">
+    <div class="card">
+      <p class="n">DEMO 1</p><h2>One working path</h2>
+      <p>You race the bot on the same hidden word (AXION). Fewest guesses wins, and the server
+        ranks the players.</p>
+      <p class="plays">You play: <code id="plays1"></code></p>
+      <button data-demo="1">Watch demo 1</button>
+    </div>
+    <div class="card">
+      <p class="n">DEMO 2</p><h2>A test that catches a wrong result</h2>
+      <p>The server colors guesses with an injected bug: extra copies of a letter also turn
+        yellow. A board with the correct colors sits beside yours, and wrong rows are outlined.</p>
+      <p class="plays">You play: <code id="plays2"></code></p>
+      <button data-demo="2">Watch demo 2</button>
+    </div>
+    <div class="card">
+      <p class="n">DEMO 3</p><h2>A case the bot can't handle</h2>
+      <p>The secret QAJAQ is a legal guess but not one of the 2,315 answers. No answer fits the
+        bot's colors, so it gives up and leaves, and you win.</p>
+      <p class="plays">You play: <code id="plays3"></code></p>
+      <button data-demo="3">Watch demo 3</button>
+    </div>
+  </div>
+  <p class="err" id="err"></p>
+</main>
+<script>
+async function play(n) {
+  const buttons = document.querySelectorAll("button");
+  buttons.forEach(b => b.disabled = true);
+  document.getElementById("err").textContent = "";
+  try {
+    const r = await (await fetch(`/start/${n}`, { cache: "no-store" })).json();
+    if (r.error) throw new Error(r.error);
+    location.href = r.url;
+  } catch (e) {
+    document.getElementById("err").textContent = `Couldn't start demo ${n}: ${e.message}`;
+    buttons.forEach(b => b.disabled = false);
+  }
+}
+document.querySelectorAll("button[data-demo]").forEach(b => b.onclick = () => play(b.dataset.demo));
+fetch("/demos.json", { cache: "no-store" }).then(r => r.json()).then(d => {
+  for (const [n, words] of Object.entries(d)) document.getElementById("plays" + n).textContent = words.join(" ").toUpperCase();
+});
+const again = new URLSearchParams(location.search).get("play");  // "replay" from a race page
+if (["1", "2", "3"].includes(again)) { history.replaceState(null, "", "/"); play(again); }
+</script>
+</body>
+</html>

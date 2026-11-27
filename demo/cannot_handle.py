@@ -34,6 +34,24 @@ def play_until_stuck(secret: str):
             return history, None
 
 
+def live_config(secret: str = "qajaq") -> dict:
+    """Demo 3's live race: what the browser shows, and the guesses the showcase plays."""
+    s = secret.upper()
+    return {"secret": secret, "feedback": None, "title": "Demo 3: a case the bot cannot handle",
+            "page": {"outro": [
+                f"{s} is a legal guess but not one of the 2,315 answers. "
+                "The bot only considers those, so once no answer fits the colors it "
+                "stops (ValueError) and leaves instead of guessing nonsense.",
+                "pick_secret() only picks real answers, so this needs a hand-set "
+                "secret, such as a newer NYT word.",
+                *softer_limit_lines()]},
+            "intro": [
+                f"The server's secret is {s}, which isn't one of the answers.",
+                "Watch the bot's row in the race panel: after a few guesses it leaves (a forfeit).",
+                f"You can still win by guessing {s}."],
+            "autoplay": ["train", "kappa", "cocoa", secret]}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m demo.cannot_handle")
     ap.add_argument("--secret", default="qajaq")
@@ -44,20 +62,10 @@ def main(argv=None) -> int:
     print(f"  secret = {secret.upper()}: legal guess? {secret in rules.LEGAL}; "
           f"one of the 2,315 answers? {secret in rules.ANSWERS}\n")
     if not args.scripted:
-        live = play_live(secret, name=args.name, players=args.players, host=args.host,
+        cfg = live_config(secret)
+        live = play_live(cfg["secret"], name=args.name, players=args.players, host=args.host,
                          port=args.port, web=args.web, show_bot=args.show_bot,
-                         title="Demo 3: a case the bot cannot handle",
-                         page={"outro": [
-                             f"{secret.upper()} is a legal guess but not one of the 2,315 answers. "
-                             "The bot only considers those, so once no answer fits the colors it "
-                             "stops (ValueError) and leaves instead of guessing nonsense.",
-                             "pick_secret() only picks real answers, so this needs a hand-set "
-                             "secret, such as a newer NYT word.",
-                             *softer_limit_lines()]},
-                         intro=[
-                             f"The server's secret is {secret.upper()}, which isn't one of the answers.",
-                             "Watch the bot's row in the race panel: after a few guesses it leaves (a forfeit).",
-                             f"You can still win by guessing {secret.upper()}."])
+                         title=cfg["title"], page=cfg["page"], intro=cfg["intro"])
         if live is None:
             return 1
         print_softer_limit()

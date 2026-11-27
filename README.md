@@ -8,7 +8,7 @@ guesses wins. Equal guesses is a draw.
 - `bot/`, `bench/`, `checks/`: the solver bot, benchmark, and independent checks (Mahitha).
   The design is in [docs/bot_design.md](docs/bot_design.md).
 - Decisions and evidence: [DECISIONS.md](DECISIONS.md)
-- Demo: see [Demo](#demo) below
+- Demo: see [Demo](#demo) below, or `python -m demo.showcase` to watch all three in the browser
 
 ## Setup and the one command
 
@@ -45,6 +45,29 @@ starts with the demo's title and instructions and, after the race, explains what
 Add `--scripted` to any demo to skip the live game: a scripted player stands in for you
 and the script just prints. `./demo/run_all.sh` runs all three that way in about 15 s.
 More detail is in [demo/README.md](demo/README.md).
+
+### Watch all the demos in the browser (they play themselves)
+
+```bash
+python -m demo.showcase               # opens http://localhost:8765
+python -m demo.showcase --port 9000   # if 8765 is taken
+```
+
+The page has a button for each of demos 1, 2 and 3. A click starts that demo's real race:
+the real race server, with the real bot playing over websockets, on a free port. The usual
+race page then opens and plays your side by itself, typing a fixed set of guesses one
+letter at a time, so you only watch:
+
+| button | the secret | "you" play | what you see |
+|---|---|---|---|
+| Demo 1 | AXION | TRUCE FILMY BASIN AXION | you and the bot both solve in 4: a draw |
+| Demo 2 | MACHO | SCAPA CHAMP MACHO | the buggy server's SCAPA row is outlined beside the correct colors; the bot leaves after CLOOT |
+| Demo 3 | QAJAQ | TRAIN KAPPA COCOA QAJAQ | the bot gives up after 4 guesses (no answer fits), and you win |
+
+Each race page has **↻ replay** and **← all demos** links. Only one race runs at a time:
+starting a demo stops the one before it.
+
+- Test: `test_showcase_plays_each_demo_by_itself` (one case per demo).
 
 ### Demo 1: one working path with a visible result
 

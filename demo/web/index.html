@@ -58,6 +58,8 @@
   .demo p { margin: 0 0 4px; } .demo ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
   .row.diff { outline: 2px solid var(--err); outline-offset: 2px; border-radius: 2px; }
   .outro { margin-top: 20px; max-width: 900px; }
+  .hub { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  .hub a { color: var(--text); }
 </style>
 </head>
 <body>
@@ -67,7 +69,9 @@
     <button id="palette" title="Toggle color palette">colors</button></div>
 </header>
 <main>
-  <section id="demo" class="demo hidden"><p class="cap" id="demotitle"></p><ul id="demointro"></ul></section>
+  <section id="demo" class="demo hidden"><p class="cap" id="demotitle"></p><ul id="demointro"></ul>
+    <p class="hub hidden" id="hub"><span id="autonote"></span>
+      <a id="replay" href="#">↻ replay</a> · <a id="hublink" href="#">← all demos</a></p></section>
 
   <section id="join">
     <p>Race the bot (and anyone else who opens this page) on the same hidden word.
@@ -138,7 +142,11 @@ const S = { name: "", phase: "join", history: [], buf: "", pending: false, oppon
 let ws = null;
 // What this demo is (/demo.json): title, intro, and extras. check_secret: also draw the
 // correct colors for your guesses (demo 2's server colors with a buggy feedback).
-let DEMO = { title: "", intro: [], check_secret: null, outro: [] };
+let DEMO = { title: "", intro: [], check_secret: null, outro: [], autoplay: [], hub: null, demo: null };
+// ?auto=1 (from the showcase, python -m demo.showcase): join by yourself and type
+// DEMO.autoplay's guesses, so the demo plays itself. Your own keys are ignored.
+const AUTO = new URLSearchParams(location.search).has("auto");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // Same rules as game/rules.py: base-3 pattern, first letter most significant.
 function colors(code) {
@@ -192,7 +200,24 @@ async function fetchDemo() {
   $("demotitle").textContent = (DEMO.title || "").toUpperCase();
   $("demointro").innerHTML = DEMO.intro.map(l => `<li>${esc(l)}</li>`).join("");
   $("outrolist").innerHTML = DEMO.outro.map(l => `<li>${esc(l)}</li>`).join("");
+  if (DEMO.hub) {
+    $("hub").classList.remove("hidden");
+    $("hublink").href = DEMO.hub + "/";
+    $("replay").href = `${DEMO.hub}/?play=${DEMO.demo}`;
+    $("autonote").textContent = AUTO ? "This demo plays itself: the guesses are typed for you. " : "";
+  }
   render();
+}
+
+async function autoplay() {
+  for (const word of DEMO.autoplay) {
+    if (finished() || S.phase !== "race") return;
+    await sleep(1300);
+    for (const ch of word) { key(ch, true); await sleep(170); }
+    await sleep(400);
+    key("Enter", true);
+    while (S.pending) await sleep(50);
+  }
 }
 
 const PAT = code => colors(code).map(c => "-YG"[c]).join("");
@@ -221,7 +246,9 @@ function apply(m) {
     case "start":
       S.opponents = {};
       for (const p of m.players) if (p !== S.name) S.opponents[p] = { guesses: 0, solved: false, left: false };
-      S.endAt = Date.now() + m.seconds_left * 1000; S.secret = m.secret || null; show("race"); fetchBot(); break;
+      S.endAt = Date.now() + m.seconds_left * 1000; S.secret = m.secret || null; show("race"); fetchBot();
+      if (AUTO) autoplay();
+      break;
     case "feedback": {
       const code = m.pattern ?? feedback(m.guess, S.secret);
       S.history.push([m.guess, code]); S.buf = ""; S.pending = false; $("msg").textContent = ""; break;
@@ -338,8 +365,8 @@ function drawKeyboard() {
   });
 }
 
-function key(k) {
-  if (S.phase !== "race" || finished() || S.pending) return;
+function key(k, scripted = false) {
+  if (S.phase !== "race" || finished() || S.pending || (AUTO && !scripted)) return;
   if (k === "Enter") {
     if (S.buf.length < 5) { $("msg").textContent = "need 5 letters"; return; }
     ws.send(JSON.stringify({ type: "guess", word: S.buf })); S.pending = true;
@@ -368,7 +395,7 @@ setInterval(() => {
 }, 200);
 const q = new URLSearchParams(location.search).get("name");
 if (q) $("name").value = q;
-fetchDemo();
+fetchDemo().then(() => { if (AUTO && q) connect(q); });
 </script>
 </body>
 </html>

@@ -27,6 +27,12 @@ by opening the same page (from another laptop, add `--host 0.0.0.0` and use
 The page shows each demo's title and instructions at the top and, after the race, what
 happened. Demos 2 and 3 add their own pieces, described in their sections below.
 
+**Just watch, all three:** `python -m demo.showcase` opens http://localhost:8765 with a
+button per demo (`demo/web/showcase.html`). A click starts that demo's real race on a free
+port (`demo/showcase.py`), and the race page types a fixed set of guesses for you (each
+demo's `live_config()["autoplay"]`), so the demo plays itself. Every race page has
+replay and back-to-all-demos links.
+
 Every claim also has a test (`tests/test_demo.py`, which also runs in `./check.sh`).
 
 ## 0. Setup (runnable code and setup instructions)

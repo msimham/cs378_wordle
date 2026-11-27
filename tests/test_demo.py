@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import subprocess
 import sys
+import threading
 
 import pytest
 from websockets.asyncio.server import serve
@@ -219,3 +220,40 @@ def test_demo_scripts_run(script):
                          text=True, timeout=120)
     assert out.returncode == 0, out.stderr
     assert "DEMO" in out.stdout
+
+
+@pytest.mark.parametrize("n, bot_words, places", [
+    (1, ["soare", "cloot", "annoy", "axion"], {"you": 1, "bot": 1}),  # 4 guesses each: a draw
+    (2, ["soare", "cloot"], {"you": 1, "bot": None}),                   # the bug makes the bot leave
+    (3, ["soare", "clint", "midgy", "kappa"], {"you": 1, "bot": None}),  # QAJAQ: the bot leaves
+])
+def test_showcase_plays_each_demo_by_itself(n, bot_words, places):
+    """python -m demo.showcase: a button starts the demo's real race, and the page's scripted
+    guesses (played here by a websocket client, as the page would) finish it."""
+    import json
+    import urllib.request
+
+    from demo.showcase import Showcase
+
+    show = Showcase("127.0.0.1", 0)
+    show.serve()
+    threading.Thread(target=show.http.serve_forever, daemon=True).start()
+    try:
+        with urllib.request.urlopen(f"{show.url}/demos.json", timeout=5) as r:
+            words = json.load(r)[str(n)]
+        with urllib.request.urlopen(f"{show.url}/start/{n}", timeout=30) as r:
+            assert json.load(r)["url"].endswith("/?name=you&auto=1")
+        live = show.current
+        with urllib.request.urlopen(live.web_url + "/demo.json", timeout=5) as r:
+            page = json.load(r)
+        assert page["autoplay"] == words and page["demo"] == n and page["hub"] == show.url
+        replies, _ = _join_live(live, "you", *words)
+        assert replies[-1]["pattern"] == rules.WIN and len(replies) == len(words)
+        if n == 2:  # the server's colors for SCAPA are the bug's, not the real ones
+            assert replies[0]["pattern"] == catch_bug.buggy_feedback("scapa", "macho")
+        assert [w for w, _ in live.bot_live.history] == bot_words
+        got = {r["name"]: (r["place"] if r["solved"] else None) for r in live.ranking()}
+        assert got == places
+    finally:
+        show.close()
+    assert rules.feedback("scapa", "macho") != catch_bug.buggy_feedback("scapa", "macho")

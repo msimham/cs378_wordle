@@ -55,6 +55,25 @@ def run_checks(label: str, feedback) -> bool:
     return ok
 
 
+def live_config() -> dict:
+    """Demo 2's live race on the buggy server: what the browser shows, and the guesses the
+    showcase plays (SCAPA shows the bug, CHAMP is colored right, MACHO wins)."""
+    return {"secret": "macho", "feedback": buggy_feedback,
+            "title": "Demo 2: the injected bug in a real game",
+            "page": {"check_secret": "macho", "outro": [
+                "The check named this pair before the game started: "
+                "SCAPA vs MACHO, feedback says -YY-Y, correct is -YY--.",
+                "Selby replay: 93 mismatches. Bot's table: about 16,600 of 300,000 sampled pairs.",
+                "Real game.rules.feedback: 0 mismatches. ./check.sh checks all 30,030,180 pairs."]},
+            "intro": [
+                "This server colors guesses with the buggy feedback. The secret is MACHO.",
+                "Guess SCAPA: the buggy server shows -YY-Y (both A's yellow, as if MACHO had two),",
+                "but the correct colors are -YY-- (MACHO has one A, so only the first is yellow).",
+                "That's the pair the check above named. Then guess MACHO to finish.",
+                "The bot gets wrong colors too, so it soon finds no answer fits and leaves."],
+            "autoplay": ["scapa", "champ", "macho"]}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m demo.catch_bug")
     add_live_args(ap)
@@ -69,20 +88,10 @@ def main(argv=None) -> int:
         return 0 if ok else 1
 
     banner("DEMO 2, live: the same bug in a real game on localhost")
-    live = play_live("macho", name=args.name, players=args.players, host=args.host,
-                     port=args.port, web=args.web, show_bot=args.show_bot, feedback=buggy_feedback,
-                     title="Demo 2: the injected bug in a real game",
-                     page={"check_secret": "macho", "outro": [
-                         "The check named this pair before the game started: "
-                         "SCAPA vs MACHO, feedback says -YY-Y, correct is -YY--.",
-                         "Selby replay: 93 mismatches. Bot's table: about 16,600 of 300,000 sampled pairs.",
-                         "Real game.rules.feedback: 0 mismatches. ./check.sh checks all 30,030,180 pairs."]},
-                     intro=[
-                         "This server colors guesses with the buggy feedback. The secret is MACHO.",
-                         "Guess SCAPA: the buggy server shows -YY-Y (both A's yellow, as if MACHO had two),",
-                         "but the correct colors are -YY-- (MACHO has one A, so only the first is yellow).",
-                         "That's the pair the check above named. Then guess MACHO to finish.",
-                         "The bot gets wrong colors too, so it soon finds no answer fits and leaves."])
+    cfg = live_config()
+    live = play_live(cfg["secret"], name=args.name, players=args.players, host=args.host,
+                     port=args.port, web=args.web, show_bot=args.show_bot, feedback=cfg["feedback"],
+                     title=cfg["title"], page=cfg["page"], intro=cfg["intro"])
     return 0 if live else 1
 
 

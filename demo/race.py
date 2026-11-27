@@ -36,6 +36,24 @@ async def run_race(secret: str) -> dict:
     return {"alice": a, "bot": b}
 
 
+def scripted_guesses(secret: str) -> list[str]:
+    """What "alice" (the scripted stand-in for you) guesses: a random still-possible word
+    each turn, the same every run."""
+    alice, history = bot(kind="random", seed=7), []
+    while not history or history[-1][1] != rules.WIN:
+        guess = alice.next_guess(history)
+        history.append((guess, rules.feedback(guess, secret)))
+    return [g for g, _ in history]
+
+
+def live_config(secret: str) -> dict:
+    """Demo 1's live race: what the browser shows, and the guesses the showcase plays."""
+    return {"secret": secret, "title": "Demo 1: a real race on localhost", "feedback": None,
+            "intro": ["The bot joins over websockets like any player, and you race it.",
+                      "Fewest guesses wins. The bot is fast, so it'll be waiting for you."],
+            "page": {}, "autoplay": scripted_guesses(secret)}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m demo.race")
     ap.add_argument("--secret", default=None)
@@ -48,11 +66,10 @@ def main(argv=None) -> int:
 
     if not args.scripted:
         banner("DEMO 1: a real race on localhost: you vs. the bot")
-        live = play_live(secret, name=args.name, players=args.players, host=args.host,
+        cfg = live_config(secret)
+        live = play_live(cfg["secret"], name=args.name, players=args.players, host=args.host,
                          port=args.port, web=args.web, show_bot=args.show_bot,
-                         title="Demo 1: a real race on localhost", intro=[
-                             "The bot joins over websockets like any player, and you race it.",
-                             "Fewest guesses wins. The bot is fast, so it'll be waiting for you."])
+                         title=cfg["title"], intro=cfg["intro"])
         return 0 if live else 1
 
     banner("DEMO 1: a real race: bot vs. a scripted player, over websockets")
