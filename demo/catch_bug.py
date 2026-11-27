@@ -5,17 +5,20 @@ through the game's feedback function, and compare that function with the bot's t
 First on the real code (passes), then with a realistic bug injected into the game's
 feedback (fails, and says exactly where).
 
-    python -m demo.catch_bug
+    python -m demo.catch_bug             # the check, then a live race on the buggy server
+    python -m demo.catch_bug --scripted  # the check only
 """
 
 from __future__ import annotations
 
+import argparse
 import random
 from collections import Counter
 
 from bot.patterns import decode
 from checks.selby_replay import TREE, parse, replay
 from demo.common import banner, words_and_table
+from demo.live import add_live_args, play_live
 from game import rules
 
 
@@ -52,13 +55,28 @@ def run_checks(label: str, feedback) -> bool:
     return ok
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m demo.catch_bug")
+    add_live_args(ap)
+    args = ap.parse_args(argv)
     banner("DEMO 2: a test that catches a wrong result")
     good = run_checks("real game.rules.feedback", rules.feedback)
     broken = run_checks("feedback with an injected bug (yellows right to left)", buggy_feedback)
     print(f"\n  real code passes: {good};  buggy code caught: {not broken}")
     print("  (./check.sh runs the full version: all 30,030,180 pairs + the Selby replay)")
-    return 0 if good and not broken else 1
+    ok = good and not broken
+    if args.scripted or not ok:
+        return 0 if ok else 1
+
+    banner("DEMO 2, live: the same bug in a real game on localhost")
+    live = play_live("macho", name=args.name, players=args.players, host=args.host,
+                     port=args.port, feedback=buggy_feedback, intro=[
+                         "This server colors guesses with the buggy feedback. The secret is MACHO.",
+                         "Guess SCAPA: the buggy server shows -Y--Y (A yellow at the end),",
+                         "but the correct colors are -YY-- (C and the first A yellow).",
+                         "That's the pair the check above named. Then guess MACHO to finish.",
+                         "The bot gets wrong colors too, so it soon finds no answer fits and leaves."])
+    return 0 if live else 1
 
 
 if __name__ == "__main__":

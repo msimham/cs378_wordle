@@ -13,6 +13,7 @@ from bot.client import BotClient
 from checks.selby_replay import TREE, parse, replay
 from demo import catch_bug, race
 from demo.common import bot, words_and_table
+from demo.live import LiveRace
 from game import rules
 from game.server import RaceServer
 from tests.conftest import ROOT
@@ -66,9 +67,70 @@ def test_in_a_race_the_bot_gives_up_and_others_finish():
     asyncio.run(run())
 
 
+def _join_live(live: LiveRace, name: str, *guesses: str) -> tuple[list[dict], dict]:
+    """A websocket client standing in for the person at the TUI."""
+    async def run():
+        me = await Client.join(live.url, name)
+        await me.wait_for("start")
+        try:
+            replies = [await me.guess(g) for g in guesses]
+            return replies, await me.wait_for("results")
+        finally:
+            await me.ws.close()
+    return asyncio.run(run())
+
+
+def test_live_race_on_localhost_hosts_the_bot():
+    live = LiveRace("axion", host="127.0.0.1", port=0)
+    live.start()
+    replies, results = _join_live(live, "you", "crane", "axion")
+    assert live.wait(10)
+    assert replies[-1]["pattern"] == rules.WIN
+    assert [g for g, _ in live.bot_result.history] == ["soare", "cloot", "annoy", "axion"]
+    assert {r["name"]: r["place"] for r in live.ranking()} == {"you": 1, "bot": 2}
+    assert results["ranking"] == live.ranking()
+
+
+def test_live_race_a_friend_can_join_from_another_terminal():
+    live = LiveRace("axion", players=3, host="127.0.0.1", port=0)
+    live.start()
+
+    async def run():
+        async def player(name, word):
+            me = await Client.join(live.url, name)
+            try:
+                await me.wait_for("start")
+                await me.guess(word)
+                return await me.wait_for("results")
+            finally:
+                await me.ws.close()
+        return await asyncio.gather(player("you", "axion"), player("bob", "axion"))
+
+    asyncio.run(run())
+    assert live.wait(10)
+    assert {r["name"]: r["place"] for r in live.ranking()} == {"you": 1, "bob": 1, "bot": 3}
+
+
+def test_live_race_with_the_injected_bug_shows_wrong_colors():
+    live = LiveRace("macho", host="127.0.0.1", port=0, feedback=catch_bug.buggy_feedback)
+    live.start()
+    replies, _ = _join_live(live, "you", "scapa", "macho")
+    assert live.wait(10)
+    assert replies[0]["pattern"] == catch_bug.buggy_feedback("scapa", "macho")
+    assert replies[0]["pattern"] != rules.feedback("scapa", "macho")  # restored after the race
+
+
+def test_live_race_reports_a_busy_port():
+    first = LiveRace("axion", host="127.0.0.1", port=0)
+    first.start()
+    with pytest.raises(OSError, match="could not start"):
+        LiveRace("axion", host="127.0.0.1", port=first.port).start()
+    first.stop()
+
+
 @pytest.mark.parametrize("script", ["demo.race", "demo.catch_bug", "demo.cannot_handle"])
 def test_demo_scripts_run(script):
-    out = subprocess.run([sys.executable, "-m", script], cwd=ROOT, capture_output=True,
+    out = subprocess.run([sys.executable, "-m", script, "--scripted"], cwd=ROOT, capture_output=True,
                          text=True, timeout=120)
     assert out.returncode == 0, out.stderr
     assert "DEMO" in out.stdout

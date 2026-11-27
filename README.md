@@ -31,41 +31,51 @@ pip install -r requirements.txt
 
 ## Demo
 
-Each demo part has a script to run live and a test asserting the same claim
-(`tests/test_demo.py`, also run by `./check.sh`). `./demo/run_all.sh` runs all three
-scripts in about 15 s. More detail is in [demo/README.md](demo/README.md).
+Each demo starts the real race server on `localhost:8765`, puts the bot in it, and opens
+the game's terminal UI so **you** play the race. When you quit the game, the script prints
+the bot's board and the server's ranking. Each demo also has a test asserting the same
+claim (`tests/test_demo.py`, also run by `./check.sh`).
+
+Add `--scripted` to any demo to skip the live game: a scripted player stands in for you
+and the script just prints. `./demo/run_all.sh` runs all three that way in about 15 s.
+More detail is in [demo/README.md](demo/README.md).
 
 ### Demo 1: one working path with a visible result
 
 ```bash
 python -m demo.race                   # secret from seed 1124 (AXION)
 python -m demo.race --secret watch    # or any of the 2,315 answers
+python -m demo.race --players 3       # a friend joins: python -m game.tui --server ws://localhost:8765 --name bob
+python -m demo.race --host 0.0.0.0 --players 3   # the friend joins from another laptop
 ```
 
-This starts the real websocket race server. The bot and a scripted player, "alice", join
-over websockets and race on the same hidden word. Alice stands in for a human and guesses a
-random still-possible word. The script prints each board as colored tiles, then the server's
-final ranking:
+This starts the real websocket race server on localhost with the bot in it, then opens
+the TUI. You and the bot race on the same hidden word. The TUI shows the bot's progress
+and then the server's ranking. After you quit (`q`), the script prints the bot's board
+and the ranking:
 
 ```
-  bot:
+  The bot's board (secret was AXION):
     ⬛🟨🟨⬛⬛  SOARE
     ⬛⬛⬛🟩⬛  CLOOT
     🟩🟨⬛🟩⬛  ANNOY
     🟩🟩🟩🟩🟩  AXION
   Server's final ranking (fewest guesses wins; equal guesses = draw):
-    place 1  alice  solved in 4
-    place 1  bot    solved in 4
+    place 1  you        solved in 3
+    place 2  bot        solved in 4
 ```
 
-To show it with real people, see [Playing a race with the bot](#playing-a-race-with-the-bot).
+`--scripted` replaces you with "alice", a scripted player who guesses a random
+still-possible word.
 
-- Test: `test_working_path_real_race_has_a_result`
+- Tests: `test_live_race_on_localhost_hosts_the_bot`,
+  `test_live_race_a_friend_can_join_from_another_terminal`,
+  `test_working_path_real_race_has_a_result`
 
 ### Demo 2: a test that could catch a wrong result
 
 ```bash
-python -m demo.catch_bug
+python -m demo.catch_bug              # the check, then a live game on a server with the bug
 ```
 
 The check replays Selby's published optimal SALET strategy (7,920 guesses over all 2,315
@@ -77,15 +87,21 @@ with the bot's independently built table. The script runs the check twice:
 | the real code | 0 mismatches | 0 mismatches | **PASS** |
 | with one injected bug (yellows assigned right to left) | 93 mismatches | ~16,600 mismatches | **FAIL**, naming the words, e.g. `SCAPA vs MACHO: feedback says -Y--Y, correct is -YY--` |
 
+**Then it runs live:** the same buggy `feedback()` colors a real race on localhost, with
+secret MACHO. Guess SCAPA in the TUI and you see `-Y--Y`, which is the wrong result the
+check named. The bot gets wrong colors too, so it soon finds that no answer fits and
+leaves.
+
 `./check.sh` runs the full version, covering all 30,030,180 pairs.
 `python -m checks mutation` repeats this for 6 different bugs, and every one is caught.
 
-- Tests: `test_check_catches_wrong_feedback`, and `tests/test_checks.py`
+- Tests: `test_check_catches_wrong_feedback`,
+  `test_live_race_with_the_injected_bug_shows_wrong_colors`, and `tests/test_checks.py`
 
 ### Demo 3: a specific case it cannot handle
 
 ```bash
-python -m demo.cannot_handle          # secret QAJAQ
+python -m demo.cannot_handle          # live race on localhost, secret QAJAQ
 ```
 
 **The case: a secret that isn't one of the 2,315 official answers.** QAJAQ is a legal
@@ -94,7 +110,8 @@ guess, but it isn't an answer.
 - The bot only considers the 2,315 answers. After 4 guesses no answer fits the colors, so it
   stops with `ValueError: no answer is consistent with this history`. It doesn't guess
   nonsense.
-- In a real race the bot leaves (a forfeit), and the humans finish normally.
+- Live, you watch it happen in the TUI. After 4 guesses the bot is marked "left" (a
+  forfeit). You can still win by guessing QAJAQ.
 - `game.rules.pick_secret()` only picks real answers, so this needs a hand-set secret, such
   as a newer NYT word. The proposal left those out of scope.
 
@@ -113,7 +130,8 @@ guess, but it isn't an answer.
 git clone https://github.com/msimham/cs378_wordle && cd cs378_wordle
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt       # numpy, websockets, pytest, rich (pinned)
-./demo/run_all.sh                     # demos 1-3, about 15 s
+python -m demo.race                   # play demo 1 live (also demo.catch_bug, demo.cannot_handle)
+./demo/run_all.sh                     # demos 1-3 non-interactively (--scripted), about 15 s
 ./check.sh                            # every check, about 30 s; ends "ALL CHECKS PASSED"
 ```
 

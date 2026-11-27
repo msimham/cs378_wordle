@@ -1,10 +1,13 @@
 """Demo 1: one working path with a visible result.
 
-Starts the real race server, then the bot and a scripted opponent join over websockets and
-race on the same word. Prints each player's board and the server's final ranking.
+Starts the real race server on localhost:8765 with the bot in it, then opens the game's
+terminal UI so you race the bot on the same hidden word. After the race it prints the
+bot's board and the server's final ranking.
 
     python -m demo.race                 # secret from seed 1124
     python -m demo.race --secret watch
+    python -m demo.race --players 3     # a friend joins from another terminal
+    python -m demo.race --scripted      # no live game: a scripted player stands in for you
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from websockets.asyncio.server import serve
 
 from bot.client import BotClient
 from demo.common import banner, board, bot
+from demo.live import add_live_args, play_live
 from game import rules
 from game.server import RaceServer
 
@@ -36,10 +40,19 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m demo.race")
     ap.add_argument("--secret", default=None)
     ap.add_argument("--seed", type=int, default=1124)
+    add_live_args(ap)
     args = ap.parse_args(argv)
     secret = args.secret or rules.pick_secret(args.seed)
     if secret not in rules.ANSWERS:
         ap.error(f"{secret!r} is not one of the 2,315 answers (see python -m demo.cannot_handle)")
+
+    if not args.scripted:
+        banner("DEMO 1: a real race on localhost: you vs. the bot")
+        live = play_live(secret, name=args.name, players=args.players, host=args.host,
+                         port=args.port, intro=[
+                             "The bot joins over websockets like any player; you play in the TUI.",
+                             "Fewest guesses wins. The bot is fast, so it'll be waiting for you."])
+        return 0 if live else 1
 
     banner("DEMO 1: a real race: bot vs. a scripted player, over websockets")
     bot()  # warm up (table load + opener) before the race starts

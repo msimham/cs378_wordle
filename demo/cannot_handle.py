@@ -4,7 +4,8 @@ The bot assumes the secret is one of the 2,315 official answers. QAJAQ is a lega
 (it is in the 12,972-word list) but not an answer, so after a few guesses no answer is
 consistent with the colors and the bot stops with an error instead of guessing.
 
-    python -m demo.cannot_handle [--secret qajaq]
+    python -m demo.cannot_handle            # live: you and the bot race on QAJAQ on localhost
+    python -m demo.cannot_handle --scripted # just print the bot's game
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from pathlib import Path
 
 from checks.selby_replay import TREE, parse
 from demo.common import banner, board, bot
+from demo.live import add_live_args, play_live
 from game import rules
 
 RESULTS = Path(__file__).resolve().parent.parent / "results" / "greedy_all_entropy.json"
@@ -35,10 +37,22 @@ def play_until_stuck(secret: str):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m demo.cannot_handle")
     ap.add_argument("--secret", default="qajaq")
-    secret = ap.parse_args(argv).secret
+    add_live_args(ap)
+    args = ap.parse_args(argv)
+    secret = args.secret
     banner("DEMO 3: a case the bot cannot handle")
     print(f"  secret = {secret.upper()}: legal guess? {secret in rules.LEGAL}; "
           f"one of the 2,315 answers? {secret in rules.ANSWERS}\n")
+    if not args.scripted:
+        live = play_live(secret, name=args.name, players=args.players, host=args.host,
+                         port=args.port, intro=[
+                             f"The server's secret is {secret.upper()}, which isn't one of the answers.",
+                             "Watch the bot's row in the TUI: after a few guesses it leaves (a forfeit).",
+                             f"You can still win by guessing {secret.upper()}."])
+        if live is None:
+            return 1
+        print_softer_limit()
+        return 0
     history, err = play_until_stuck(secret)
     print(board(history))
     if err:
@@ -49,7 +63,11 @@ def main(argv=None) -> int:
         print("  In a race, the bot leaves (a forfeit) and the others play on (tests/test_demo.py).")
     else:
         print("\n  (this secret is an answer, so the bot solved it)")
+    print_softer_limit()
+    return 0
 
+
+def print_softer_limit() -> None:
     # A second, softer limit: greedy one-step entropy is not optimal.
     games = {g["answer"]: g["guesses"] for g in json.loads(RESULTS.read_text())["results"]["games"]}
     selby = {p[-1][0]: p for p in parse(TREE.read_text().splitlines())}
@@ -58,7 +76,6 @@ def main(argv=None) -> int:
     for word in ("waver",):  # the bot's only 6-guess word
         print(f"    {word.upper()}: bot {len(games[word])} guesses ({' '.join(games[word])}), "
               f"Selby's tree {len(selby[word])} ({' '.join(g for g, _ in selby[word])})")
-    return 0
 
 
 if __name__ == "__main__":
