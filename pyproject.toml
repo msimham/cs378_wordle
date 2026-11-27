@@ -1,0 +1,16 @@
+[project]
+name = "wordle-race-bot"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["numpy==2.4.6"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: full 2,315-answer benchmark runs",
+    "integration: needs the real race server",
+]
+addopts = "-m 'not slow and not integration'"
