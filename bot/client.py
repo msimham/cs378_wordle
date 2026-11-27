@@ -42,18 +42,21 @@ class BotRaceResult:
     ranking: list[dict] | None = None
     secret: str | None = None
     rejected: list[dict] = field(default_factory=list)  # "invalid" replies to our guesses
+    gave_up: str | None = None  # why the bot stopped guessing early, if it did
 
 
 class BotClient:
-    def __init__(self, bot: Player, *, hard_bot: Player | None = None, name: str = "bot") -> None:
+    def __init__(self, bot: Player, *, hard_bot: Player | None = None, name: str = "bot",
+                 announce_bot: bool = True) -> None:
         self.bot = bot
         self.hard_bot = hard_bot
         self.name = name
+        self.announce_bot = announce_bot  # False only for scripted stand-ins for humans (demos)
 
     async def play(self, url: str) -> BotRaceResult:
         result = BotRaceResult()
         async with connect(url) as ws:
-            await ws.send(json.dumps({"type": "join", "name": self.name, "bot": True}))
+            await ws.send(json.dumps({"type": "join", "name": self.name, "bot": self.announce_bot}))
             joined = await self._expect(ws, "joined")
             max_guesses = joined["max_guesses"]
             player = self.bot
@@ -80,7 +83,15 @@ class BotClient:
                     result.history.append((msg["guess"], int(pattern)))
                     done = pattern == SOLVED or msg["guess_number"] >= max_guesses
                     if not done:
-                        await self._send_guess(ws, player, result.history)
+                        try:
+                            await self._send_guess(ws, player, result.history)
+                        except ValueError as e:
+                            # No answer fits the colors: the secret is not one of the 2,315
+                            # answers. Leave the race: the server drops the bot as a forfeit,
+                            # so the race still ends when everyone else finishes.
+                            log.warning("bot gives up: %s", e)
+                            result.gave_up = str(e)
+                            break
                 elif kind == "invalid":
                     # Should not happen for a correct bot; stop rather than loop.
                     log.warning("guess rejected: %s", msg)
