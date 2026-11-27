@@ -2,15 +2,15 @@
 
 | File | Source | SHA-256 |
 |---|---|---|
-| `wordlist_orig_hidden` | https://github.com/alex1770/wordle/blob/8fd3f1bdf884ff6757c24ad1227dc561fab7787d/wordlist_orig_hidden | `f40e47975cf360ff9febe7d49c8e285054d8fa3fb9644cea575922060951d6ee` |
-| `wordlist_orig_all` | https://github.com/alex1770/wordle/blob/8fd3f1bdf884ff6757c24ad1227dc561fab7787d/wordlist_orig_all | `fb66d9b47e0dad70e7c6c886cf76a6f453af3aa75003dcfa129c8326938e7c66` |
+| `answers.txt` | https://gist.github.com/cfreshman/a03ef2cba789d8cf00c08f767e0fad7b | `f40e47975cf360ff9febe7d49c8e285054d8fa3fb9644cea575922060951d6ee` |
+| `allowed.txt` | https://gist.github.com/cfreshman/cdcdf777450c5b5301e439061d29694c | `f012ef5ecdbeb94274186abcbbd5388d92bb86fe8ae0635fffcc5e9be4aa3d33` |
 
-- 2,315 answers; 12,972 allowed guesses (answers included). `wordlist_orig_all` is not
-  alphabetical upstream; `bot.wordlists.WordLists` sorts on load.
-- Checked 2026-11-27 against the lists cited in the proposal
-  (cfreshman gists `a03ef2cb…` answers, `cdcdf777…` allowed guesses):
-  the answers are identical (2,315), and answers ∪ allowed-guesses (2,315 + 10,657, disjoint)
-  equals `wordlist_orig_all` exactly.
+- 2,315 answers (alphabetical); 10,657 extra allowed guesses that exclude the answers.
+  Legal guesses = answers ∪ allowed = 12,972. Both `game/rules.py` and `bot/wordlists.py`
+  read these two files; there is no other copy.
+- Checked 2026-11-27 against Selby's lists (github.com/alex1770/wordle @ 8fd3f1b):
+  `answers.txt` is byte-identical to `wordlist_orig_hidden`, and answers ∪ allowed equals
+  `wordlist_orig_all` exactly, so Selby's SALET tree and the 7,920 optimum apply as is.
 
 ## Selby's optimal SALET tree
 

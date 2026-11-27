@@ -1,16 +1,10 @@
-[project]
-name = "wordle-race-bot"
-version = "0.1.0"
-requires-python = ">=3.11"
-dependencies = ["numpy==2.4.6"]
-
-[project.optional-dependencies]
-test = ["pytest>=8"]
+# Dependencies are pinned in requirements.txt (pip install -r requirements.txt).
+# This file only configures pytest.
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
     "slow: full 2,315-answer benchmark runs",
-    "integration: needs the real race server",
+    "integration: the bot against the real race server",
 ]
-addopts = "-m 'not slow and not integration'"
+addopts = "-m 'not slow'"

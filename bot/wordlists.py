@@ -19,13 +19,15 @@ from numpy.typing import NDArray
 _WORD = re.compile(r"[a-z]{5}")
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-ANSWERS_FILE = "wordlist_orig_hidden"
-GUESSES_FILE = "wordlist_orig_all"
+# The game's files (shared with game/rules.py). allowed.txt excludes the answers;
+# from_words() takes the union, giving the 12,972 legal guesses.
+ANSWERS_FILE = "answers.txt"
+GUESSES_FILE = "allowed.txt"
 
 #: SHA-256 of the committed files (see data/SOURCES.md).
 EXPECTED_SHA256 = {
     ANSWERS_FILE: "f40e47975cf360ff9febe7d49c8e285054d8fa3fb9644cea575922060951d6ee",
-    GUESSES_FILE: "fb66d9b47e0dad70e7c6c886cf76a6f453af3aa75003dcfa129c8326938e7c66",
+    GUESSES_FILE: "f012ef5ecdbeb94274186abcbbd5388d92bb86fe8ae0635fffcc5e9be4aa3d33",
 }
 
 

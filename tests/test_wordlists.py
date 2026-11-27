@@ -38,7 +38,7 @@ def test_hash_check_rejects_modified_file(tmp_path):
     (tmp_path / GUESSES_FILE).write_bytes((DATA_DIR / GUESSES_FILE).read_bytes() + b"zzzzz\n")
     with pytest.raises(ValueError, match="SHA-256"):
         WordLists.load(tmp_path)
-    assert len(WordLists.load(tmp_path, check_hashes=False).guesses) == 12973
+    assert len(WordLists.load(tmp_path, check_hashes=False).guesses) == 12973  # + "zzzzz"
 
 
 def test_fingerprint_changes_with_lists():
