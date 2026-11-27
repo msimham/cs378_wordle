@@ -137,6 +137,8 @@ function feedback(guess, answer) {  // only used in the server's "client" feedba
 }
 const solved = () => S.history.length > 0 && S.history[S.history.length - 1][1] === WIN;
 const finished = () => solved() || S.history.length === MAX;
+// The bot's row k is shown once you've made guess k (all of it once you're done or the race is over).
+const botShown = () => (S.phase === "results" || finished()) ? MAX : S.history.length;
 
 function show(phase) {
   S.phase = phase;
@@ -226,10 +228,14 @@ function render() {
     $("guessno").innerHTML = finished() ? "YOU <span>· waiting for the others to finish</span>"
                                         : `YOU <span>· guess ${S.history.length + 1} of 6</span>`;
     drawBot($("botcap"), $("botboard"), $("botnote"));
-    $("racenote").textContent = S.bot.visible ? "The bot's words are shown live (--show-bot)."
-                                              : "You see the bot's colors, not its words.";
+    $("racenote").textContent = (S.bot.visible ? "The bot's words are shown (--show-bot)."
+                                               : "You see the bot's colors, not its words.") +
+                                " Each bot row appears after you make that guess.";
+    const k = botShown();
     const rows = [["you", S.history.length, solved(), false, finished()],
-                  ...Object.entries(S.opponents).map(([n, o]) => [n, o.guesses, o.solved, o.left, false])];
+                  ...Object.entries(S.opponents).map(([n, o]) => n === S.bot.name
+                    ? [n, Math.min(o.guesses, k), o.solved && o.guesses <= k, o.left, false]
+                    : [n, o.guesses, o.solved, o.left, false])];
     $("standings").innerHTML = rows.map(([n, used, sv, left, out]) => {
       const [status, cls] = sv ? [`✓ solved in ${used}`, "ok"] : left ? ["left", "err"]
         : (out || used === MAX) ? ["✗ out of guesses", "err"] : ["playing", "muted"];
@@ -253,11 +259,13 @@ function render() {
 
 function drawBot(cap, el, note) {
   const o = S.opponents[S.bot.name] || { guesses: 0, solved: false, left: false };
-  const b = S.bot, n = b.patterns.length;
-  const state = o.solved ? `solved in ${n}` : o.left ? "left" : n === MAX ? "out of guesses" : `${n} guess${n === 1 ? "" : "es"}`;
+  const b = S.bot, n = b.patterns.length, k = botShown();
+  const state = n > k ? `${k} guess${k === 1 ? "" : "es"} shown`
+    : o.solved ? `solved in ${n}` : o.left ? "left" : n === MAX ? "out of guesses" : `${n} guess${n === 1 ? "" : "es"}`;
   cap.innerHTML = `${esc(b.name).toUpperCase()} <span>· ${state}</span>`;
-  drawBoard(el, b.visible ? b.history : b.patterns.map(c => ["", c]));
-  note.textContent = b.gave_up ? `The bot gave up: ${b.gave_up}.`
+  drawBoard(el, (b.visible ? b.history : b.patterns.map(c => ["", c])).slice(0, k));
+  note.textContent = n > k ? "The bot's next row appears when you make your next guess."
+    : b.gave_up ? `The bot gave up: ${b.gave_up}.`
     : b.visible ? "" : "The bot's words are revealed when the race ends.";
 }
 
