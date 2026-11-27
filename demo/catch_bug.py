@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import random
-from collections import Counter
 
 from bot.patterns import decode
 from checks.selby_replay import TREE, parse, replay
@@ -23,13 +22,14 @@ from game import rules
 
 
 def buggy_feedback(guess: str, answer: str) -> int:
-    """game.rules.feedback with one plausible bug: yellows assigned right to left."""
-    colors = [2 if g == a else 0 for g, a in zip(guess, answer)]
-    unmatched = Counter(a for a, c in zip(answer, colors) if c != 2)
-    for i in reversed(range(5)):  # BUG: should be left to right
-        if colors[i] == 0 and unmatched[guess[i]] > 0:
-            colors[i] = 1
-            unmatched[guess[i]] -= 1
+    """game.rules.feedback with one plausible bug: a letter's supply is never used up.
+
+    Every non-green copy of a letter that the answer still has turns yellow, however many
+    copies the answer has. SCAPA vs MACHO shows both A's yellow, as if MACHO had two.
+    (checks.mutants.m2_supply_never_used_up.)
+    """
+    unmatched = {a for g, a in zip(guess, answer) if g != a}
+    colors = [2 if g == a else (1 if g in unmatched else 0) for g, a in zip(guess, answer)]
     return sum(c * 3 ** (4 - i) for i, c in enumerate(colors))
 
 
@@ -61,7 +61,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     banner("DEMO 2: a test that catches a wrong result")
     good = run_checks("real game.rules.feedback", rules.feedback)
-    broken = run_checks("feedback with an injected bug (yellows right to left)", buggy_feedback)
+    broken = run_checks("feedback with an injected bug (extra copies of a letter also turn yellow)", buggy_feedback)
     print(f"\n  real code passes: {good};  buggy code caught: {not broken}")
     print("  (./check.sh runs the full version: all 30,030,180 pairs + the Selby replay)")
     ok = good and not broken
@@ -74,13 +74,13 @@ def main(argv=None) -> int:
                      title="Demo 2: the injected bug in a real game",
                      page={"check_secret": "macho", "outro": [
                          "The check named this pair before the game started: "
-                         "SCAPA vs MACHO, feedback says -Y--Y, correct is -YY--.",
+                         "SCAPA vs MACHO, feedback says -YY-Y, correct is -YY--.",
                          "Selby replay: 93 mismatches. Bot's table: about 16,600 of 300,000 sampled pairs.",
                          "Real game.rules.feedback: 0 mismatches. ./check.sh checks all 30,030,180 pairs."]},
                      intro=[
                          "This server colors guesses with the buggy feedback. The secret is MACHO.",
-                         "Guess SCAPA: the buggy server shows -Y--Y (A yellow at the end),",
-                         "but the correct colors are -YY-- (C and the first A yellow).",
+                         "Guess SCAPA: the buggy server shows -YY-Y (both A's yellow, as if MACHO had two),",
+                         "but the correct colors are -YY-- (MACHO has one A, so only the first is yellow).",
                          "That's the pair the check above named. Then guess MACHO to finish.",
                          "The bot gets wrong colors too, so it soon finds no answer fits and leaves."])
     return 0 if live else 1

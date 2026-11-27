@@ -85,20 +85,20 @@ source** with 7,920 guesses across all 2,315 answers, through the game's `feedba
 also compares `feedback()` with the bot's independently built table.
 
 - **Real code:** 0 mismatches, so it passes.
-- **One realistic bug injected** (yellow tiles assigned right to left instead of left to
-  right): 93 Selby mismatches and about 16,600 table mismatches, so it fails. It prints
+- **One realistic bug injected** (a letter's supply is never used up, so every extra copy
+  of a letter in the guess also turns yellow): 93 Selby mismatches and about 16,600 table mismatches, so it fails. It prints
   the exact words, for example
-  `SCAPA vs MACHO: feedback says -Y--Y, correct is -YY--`.
+  `SCAPA vs MACHO: feedback says -YY-Y, correct is -YY--`.
 
 **Then, the bug in a real game.** A race starts on localhost whose server colors guesses
-with the buggy `feedback()`. The secret is MACHO. Guess SCAPA and the TUI shows `-Y--Y`
-(the last A yellow) where the correct colors are `-YY--`: the same wrong result the check
+with the buggy `feedback()`. The secret is MACHO. Guess SCAPA and the TUI shows `-YY-Y`
+(both A's yellow, as if MACHO had two) where the correct colors are `-YY--`: the same wrong result the check
 named. The bot gets wrong colors too, so it soon finds that no answer fits and leaves.
 
 **In the browser** (`python -m demo.catch_bug --web`): beside your board is a
 **correct colors** board. It shows your guesses with the real `feedback()`, and rows where
 the server's colors are wrong are outlined on both boards. After SCAPA it says
-`The server is wrong on SCAPA (says -Y--Y, correct is -YY--)`.
+`The server is wrong on SCAPA (says -YY-Y, correct is -YY--)`.
 
 `./check.sh` runs the full version, covering all 30,030,180 pairs.
 `python -m checks mutation` repeats this for 6 different bugs, and every one is caught.

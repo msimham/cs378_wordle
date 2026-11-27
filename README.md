@@ -93,14 +93,26 @@ with the bot's independently built table. The script runs the check twice:
 | `feedback()` used | Selby replay | vs. bot's table (300,000 pairs) | Result |
 |---|---|---|---|
 | the real code | 0 mismatches | 0 mismatches | **PASS** |
-| with one injected bug (yellows assigned right to left) | 93 mismatches | ~16,600 mismatches | **FAIL**, naming the words, e.g. `SCAPA vs MACHO: feedback says -Y--Y, correct is -YY--` |
+| with one injected bug (extra copies of a letter also turn yellow) | 93 mismatches | ~16,600 mismatches | **FAIL**, naming the words, e.g. `SCAPA vs MACHO: feedback says -YY-Y, correct is -YY--` |
 
 **Then it runs live:** the same buggy `feedback()` colors a real race on localhost, with
-secret MACHO. Guess SCAPA in the TUI and you see `-Y--Y`, which is the wrong result the
-check named. The bot gets wrong colors too, so it soon finds that no answer fits and
-leaves. In the browser (`--web`), a **correct colors** board beside yours shows your guesses
+secret MACHO. Guess SCAPA in the TUI and you see `-YY-Y`: both A's are yellow, which tells
+you MACHO has two A's when it has one. That's the wrong result the check named. The bot
+gets wrong colors too, so it soon finds that no answer fits and leaves. In the browser (`--web`), a **correct colors** board beside yours shows your guesses
 with the real `feedback()`. Rows where the server is wrong are outlined on both boards:
-`The server is wrong on SCAPA (says -Y--Y, correct is -YY--)`.
+`The server is wrong on SCAPA (says -YY-Y, correct is -YY--)`.
+
+For example, with secret MACHO, the buggy server's colors beside the correct ones:
+
+```
+  Your board (you guess SCAPA):
+    buggy server     correct colors
+    ⬛🟨🟨⬛🟨  SCAPA    ⬛🟨🟨⬛⬛  SCAPA   <- wrong: both A's yellow, but MACHO has one A
+  The bot's board:
+    ⬛🟨🟨⬛⬛  SOARE    ⬛🟨🟨⬛⬛  SOARE
+    🟨⬛🟨🟨⬛  CLOOT    🟨⬛🟨⬛⬛  CLOOT   <- wrong: both O's yellow, but MACHO has one O
+  bot stops: no answer is consistent with this history, and leaves the race
+```
 
 `./check.sh` runs the full version, covering all 30,030,180 pairs.
 `python -m checks mutation` repeats this for 6 different bugs, and every one is caught.
@@ -127,6 +139,17 @@ guess, but it isn't an answer.
   the softer limit below.
 - `game.rules.pick_secret()` only picks real answers, so this needs a hand-set secret, such
   as a newer NYT word. The proposal left those out of scope.
+
+The bot's board when it gives up (secret QAJAQ):
+
+```
+    ⬛⬛🟨⬛⬛  SOARE
+    ⬛⬛⬛⬛⬛  CLINT
+    ⬛⬛⬛⬛⬛  MIDGY
+    ⬛🟩⬛⬛🟨  KAPPA
+  bot stops: ValueError: no answer is consistent with this history
+  In the race, the bot is marked "left" (a forfeit); you can still win by guessing QAJAQ.
+```
 
 **A softer limit, printed by the same script:** greedy one-step entropy isn't optimal.
 

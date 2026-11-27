@@ -10,6 +10,8 @@ import pytest
 from websockets.asyncio.server import serve
 
 from bot.client import BotClient
+from bot.patterns import decode
+from checks.mutants import MUTANTS
 from checks.selby_replay import TREE, parse, replay
 from demo import catch_bug, race
 from demo.common import bot, words_and_table
@@ -35,6 +37,12 @@ def test_check_catches_wrong_feedback():
     assert replay(paths, rules.feedback, words.answers).ok
     report = replay(paths, catch_bug.buggy_feedback, words.answers)
     assert not report.ok and len(report.mismatches) == 93
+    # The injected bug is mutant M2, and it tells a player something false: both A's of
+    # SCAPA are yellow, as if MACHO had two A's.
+    assert all(catch_bug.buggy_feedback(g, a) == MUTANTS["M2 yellow supply never used up"](g, a)
+               for g in words.guesses[::50] for a in words.answers[::25])
+    assert decode(catch_bug.buggy_feedback("scapa", "macho")) == "-YY-Y"
+    assert decode(rules.feedback("scapa", "macho")) == "-YY--"
 
 
 def test_cannot_handle_secret_outside_answer_list():
