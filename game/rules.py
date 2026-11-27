@@ -21,7 +21,11 @@ _LEGAL_SET = set(LEGAL)
 
 
 def feedback(guess: str, answer: str) -> int:
-    """Pattern as base-3 number: position i contributes color * 3**i."""
+    """Pattern as base-3 number: position i contributes color * 3**(4 - i).
+
+    Position 0 (the first letter) is the most significant digit, matching the bot's
+    pattern table (bot/patterns.py). 0 = all gray, 242 = all green.
+    """
     colors = [GRAY] * 5
     unmatched = Counter()
     # Greens first; answer letters not matched green are left for yellows.
@@ -35,16 +39,16 @@ def feedback(guess: str, answer: str) -> int:
         if colors[i] != GREEN and unmatched[g] > 0:
             colors[i] = YELLOW
             unmatched[g] -= 1
-    return sum(c * 3**i for i, c in enumerate(colors))
+    return sum(c * 3 ** (4 - i) for i, c in enumerate(colors))
 
 
 def colors(code: int) -> list[int]:
-    """242 -> [2, 2, 2, 2, 2]."""
+    """Colors by position, first letter first. 242 -> [2, 2, 2, 2, 2]; 1 -> [0, 0, 0, 0, 1]."""
     out = []
     for _ in range(5):
         out.append(code % 3)
         code //= 3
-    return out
+    return out[::-1]  # least significant digit is the last letter
 
 
 def pattern_str(code: int) -> str:

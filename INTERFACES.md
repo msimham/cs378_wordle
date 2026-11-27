@@ -14,7 +14,9 @@ Word lists live in `data/`:
 GRAY, YELLOW, GREEN = 0, 1, 2
 
 def feedback(guess: str, answer: str) -> int:
-    """Pattern as a base-3 number: position i contributes color * 3**i.
+    """Pattern as a base-3 number: position i contributes color * 3**(4 - i),
+    so the first letter is the most significant digit (agreed with the bot side;
+    e.g. SPEED vs ABIDE = gray gray yellow gray yellow = 0*81+0*27+1*9+0*3+1 = 10).
     0 = all gray, 242 = all green. Repeated letters follow NYT rules:
     greens first, then yellows left to right, limited by how many of
     that letter remain unmatched in the answer."""
