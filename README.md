@@ -39,7 +39,8 @@ claim (`tests/test_demo.py`, also run by `./check.sh`).
 Prefer a browser? Add `--web` to any demo (e.g. `python -m demo.race --web`). The same
 server also serves a web client at http://localhost:8765 and opens it for you; anyone
 else in the race can join by opening that page. Your board and the bot's are side by
-side: the bot's colors show live, and its words are revealed when the race ends.
+side: the bot's colors show live, and its words are revealed when the race ends. The page
+starts with the demo's title and instructions and, after the race, explains what happened.
 
 Add `--scripted` to any demo to skip the live game: a scripted player stands in for you
 and the script just prints. `./demo/run_all.sh` runs all three that way in about 15 s.
@@ -82,6 +83,7 @@ still-possible word.
 
 ```bash
 python -m demo.catch_bug              # the check, then a live game on a server with the bug
+python -m demo.catch_bug --web        # the live game in the browser
 ```
 
 The check replays Selby's published optimal SALET strategy (7,920 guesses over all 2,315
@@ -96,7 +98,9 @@ with the bot's independently built table. The script runs the check twice:
 **Then it runs live:** the same buggy `feedback()` colors a real race on localhost, with
 secret MACHO. Guess SCAPA in the TUI and you see `-Y--Y`, which is the wrong result the
 check named. The bot gets wrong colors too, so it soon finds that no answer fits and
-leaves.
+leaves. In the browser (`--web`), a **correct colors** board beside yours shows your guesses
+with the real `feedback()`. Rows where the server is wrong are outlined on both boards:
+`The server is wrong on SCAPA (says -Y--Y, correct is -YY--)`.
 
 `./check.sh` runs the full version, covering all 30,030,180 pairs.
 `python -m checks mutation` repeats this for 6 different bugs, and every one is caught.
@@ -108,6 +112,7 @@ leaves.
 
 ```bash
 python -m demo.cannot_handle          # live race on localhost, secret QAJAQ
+python -m demo.cannot_handle --web    # the same race in the browser
 ```
 
 **The case: a secret that isn't one of the 2,315 official answers.** QAJAQ is a legal
@@ -117,7 +122,9 @@ guess, but it isn't an answer.
   stops with `ValueError: no answer is consistent with this history`. It doesn't guess
   nonsense.
 - Live, you watch it happen in the TUI. After 4 guesses the bot is marked "left" (a
-  forfeit). You can still win by guessing QAJAQ.
+  forfeit). You can still win by guessing QAJAQ. In the browser (`--web`), the bot's board
+  shows its 4 guesses and why it gave up, and after the race the page explains the case and
+  the softer limit below.
 - `game.rules.pick_secret()` only picks real answers, so this needs a hand-set secret, such
   as a newer NYT word. The proposal left those out of scope.
 
