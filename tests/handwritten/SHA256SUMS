@@ -1,0 +1,3 @@
+46c2b17e476ed91b913d959a6ef897b3a34952c105e93f5281870a6440e0604c  tests/handwritten/selby_lines.txt
+a4b2a26626e20b531d962df9eb1ee263908b33571a3cde06986911d33d5939a7  tests/handwritten/test_bot_cases.py
+98f8ce9d0bef91dd061aa0f9b86859217cdb70545cc816b6a699dc15b389bfe0  tests/handwritten/test_selby_parser.py
