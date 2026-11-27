@@ -5,18 +5,26 @@ thread, so the demo can open the game's terminal UI (game.tui) in the foreground
 play in. Other people can join from other terminals (or laptops, with --host 0.0.0.0):
 
     python -m game.tui --server ws://localhost:8765 --name bob
+
+The same port also serves a browser client (demo/web/index.html): with --web you play at
+http://localhost:8765 instead of in the terminal, and friends join by opening that page.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import subprocess
 import sys
 import threading
+import webbrowser
+from urllib.parse import quote
 from pathlib import Path
 
 from websockets.asyncio.server import serve
+from websockets.datastructures import Headers
+from websockets.http11 import Response
 
 from bot.client import BotClient, BotRaceResult
 from demo.common import board, bot
@@ -24,12 +32,26 @@ from game import rules
 from game.server import RaceServer
 
 ROOT = Path(__file__).resolve().parent.parent
+PAGE = Path(__file__).resolve().parent / "web" / "index.html"
+
+
+def _http(body: bytes, content_type: str) -> Response:
+    return Response(200, "OK", Headers([("Content-Type", content_type),
+                                        ("Content-Length", str(len(body))),
+                                        ("Cache-Control", "no-store")]), body)
 
 
 class LiveRace:
     def __init__(self, secret: str, *, players: int = 2, host: str = "localhost",
-                 port: int = 8765, bot_name: str = "bot", feedback=None) -> None:
+                 port: int = 8765, bot_name: str = "bot", feedback=None,
+                 show_bot: bool = False, linger: float = 0) -> None:
         self.secret = secret
+        self.linger = linger  # seconds to keep serving after the race, so a browser can
+                              # still fetch the bot's board for the end-of-race reveal
+        # The browser shows the bot's colors live and its words once the race ends;
+        # show_bot shows the words live too.
+        self.show_bot = show_bot
+        self.bot_live = BotRaceResult()  # the bot's history, filled in as it plays
         self.feedback = feedback  # replaces game.rules.feedback on the server (demo 2's bug)
         self.players = players
         self.host = host
@@ -47,6 +69,10 @@ class LiveRace:
     def url(self) -> str:
         host = "localhost" if self.host in ("0.0.0.0", "::", "") else self.host
         return f"ws://{host}:{self.port}"
+
+    @property
+    def web_url(self) -> str:
+        return "http" + self.url[2:]
 
     def start(self) -> None:
         """Start the server and the bot; return once the server is listening."""
@@ -66,6 +92,28 @@ class LiveRace:
         if self._loop and self._stop and self._thread.is_alive():
             self._loop.call_soon_threadsafe(self._stop.set)
             self._thread.join(5)
+
+    def bot_view(self) -> dict:
+        """What the browser may see of the bot's board. During the race: its colors only,
+        not its words (show_bot sends the words too). Once the race is over: everything."""
+        over = self.server is not None and self.server.done.is_set()
+        view = {"name": self.bot_name, "visible": self.show_bot or over,
+                "patterns": [code for _, code in self.bot_live.history],
+                "gave_up": self.bot_live.gave_up}
+        if view["visible"]:
+            view["history"] = [list(h) for h in self.bot_live.history]
+        return view
+
+    def _process_request(self, connection, request):
+        """Websocket upgrades go to the race; plain HTTP gets the browser client."""
+        if request.headers.get("Upgrade", "").lower() == "websocket":
+            return None
+        path = request.path.split("?")[0]
+        if path in ("/", "/index.html"):
+            return _http(PAGE.read_bytes(), "text/html; charset=utf-8")
+        if path == "/bot.json":
+            return _http(json.dumps(self.bot_view()).encode(), "application/json")
+        return connection.respond(404, "not found\n")
 
     def ranking(self) -> list[dict] | None:
         if self.server is None or not self.server.done.is_set():
@@ -88,7 +136,8 @@ class LiveRace:
 
     async def _serve(self) -> None:
         try:
-            ws_server = await serve(self.server.handler, self.host, self.port)
+            ws_server = await serve(self.server.handler, self.host, self.port,
+                                    process_request=self._process_request)
         except OSError as e:
             self.error = OSError(f"could not start the race server on {self.host}:{self.port}: "
                                  f"{e.strerror or e} (is another server running? try --port)")
@@ -97,7 +146,7 @@ class LiveRace:
         self.port = ws_server.sockets[0].getsockname()[1]  # the real port if 0 was given
         self._ready.set()
         client = BotClient(bot("all"), hard_bot=bot("candidates"), name=self.bot_name)
-        bot_task = asyncio.create_task(client.play(self.url))
+        bot_task = asyncio.create_task(client.play(self.url, result=self.bot_live))
         finished = asyncio.create_task(self.server.done.wait())
         stopped = asyncio.create_task(self._stop.wait())
         await asyncio.wait({finished, stopped}, return_when=asyncio.FIRST_COMPLETED)
@@ -106,6 +155,11 @@ class LiveRace:
                 self.bot_result = await asyncio.wait_for(bot_task, 5)
             except Exception:
                 pass
+            if self.linger:
+                try:
+                    await asyncio.wait_for(self._stop.wait(), self.linger)
+                except asyncio.TimeoutError:
+                    pass
         bot_task.cancel()
         stopped.cancel()
         finished.cancel()
@@ -124,10 +178,15 @@ def default_name() -> str:
 
 
 def play_live(secret: str, *, name: str, players: int, host: str, port: int,
-              intro: list[str], feedback=None) -> LiveRace | None:
-    """Host the race, open the TUI for `name`, and print both boards and the ranking after."""
+              intro: list[str], feedback=None, web: bool = False,
+              show_bot: bool = False) -> LiveRace | None:
+    """Host the race, open the TUI (or the browser, with web) for `name`, and print both
+    boards and the ranking after."""
     if name == "bot":
         raise SystemExit("--name can't be 'bot' (that's the bot's name)")
+    if web or show_bot:
+        return _play_web(secret, name=name, players=players, host=host, port=port,
+                         intro=intro, feedback=feedback, show_bot=show_bot)
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         raise SystemExit("the live demo needs a terminal to play in; use --scripted to just print")
     live = LiveRace(secret, players=players, host=host, port=port, feedback=feedback)
@@ -156,6 +215,38 @@ def play_live(secret: str, *, name: str, players: int, host: str, port: int,
     return live
 
 
+def _play_web(secret: str, *, name: str, players: int, host: str, port: int,
+              intro: list[str], feedback=None, show_bot: bool = False) -> LiveRace | None:
+    live = LiveRace(secret, players=players, host=host, port=port, feedback=feedback,
+                    show_bot=show_bot, linger=3)
+    try:
+        live.start()
+    except OSError as e:
+        print(f"  {e}", file=sys.stderr)
+        return None
+    page = f"{live.web_url}/?name={quote(name)}"
+    print(f"  race server running on {live.web_url}  ({players} players incl. the bot)")
+    for line in intro:
+        print(f"  {line}")
+    print(f"\n  Play in your browser: {page}")
+    print("  The bot's board is beside yours: " + ("words and colors live (--show-bot)." if show_bot
+          else "its colors show live; its words are revealed when the race ends."))
+    if players > 2:
+        print(f"  {players - 2} more player(s) must join before it starts: open {live.web_url}")
+        if host in ("0.0.0.0", "::"):
+            print(f"  or from another laptop: http://<this machine's IP>:{live.port}"
+                  "  (ipconfig getifaddr en0)")
+    print("  Waiting for the race to finish (Ctrl-C to stop)...")
+    webbrowser.open(page)
+    try:
+        while not live.wait(timeout=0.5):
+            pass
+    except KeyboardInterrupt:
+        live.stop()
+    print_summary(live)
+    return live
+
+
 def print_summary(live: LiveRace) -> None:
     res = live.bot_result
     if res and res.history:
@@ -178,6 +269,10 @@ def print_summary(live: LiveRace) -> None:
 def add_live_args(ap) -> None:
     ap.add_argument("--scripted", action="store_true",
                     help="no live game: a scripted player stands in for you and it just prints")
+    ap.add_argument("--web", action="store_true",
+                    help="play in the browser at http://localhost:PORT instead of the terminal")
+    ap.add_argument("--show-bot", action="store_true",
+                    help="(browser) show the bot's words live too, not just its colors")
     ap.add_argument("--name", default=default_name(), help="your name in the race")
     ap.add_argument("--players", type=int, default=2,
                     help="players including the bot (2 = you vs the bot)")

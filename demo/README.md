@@ -9,11 +9,21 @@ Every demo takes these options:
 
 | option | what it does |
 |---|---|
+| `--web` | play in the browser at http://localhost:8765 instead of the terminal UI |
+| `--show-bot` | (browser) show the bot's words live too, not just its colors |
 | `--name NAME` | your name in the race (default: `$USER`) |
 | `--players N` | players including the bot (default 2: you vs. the bot) |
 | `--host 0.0.0.0` | lets other laptops on the same network join |
 | `--port P` | if 8765 is already taken |
 | `--scripted` | no live game: a scripted player stands in for you and it just prints |
+
+**In the browser:** add `--web` to any demo. The same port also serves a web client
+(`demo/web/index.html`), so the script opens http://localhost:8765 in your browser instead
+of the TUI. Type guesses or click the on-screen keyboard. The bot's board is beside
+yours: its colors fill in live as it guesses, but its words stay hidden until the race
+ends, and then both boards are shown in full. With `--players 3`, a friend joins
+by opening the same page (from another laptop, add `--host 0.0.0.0` and use
+`http://<IP>:8765`). When the race ends, the script prints the bot's board and the ranking.
 
 Every claim also has a test (`tests/test_demo.py`, which also runs in `./check.sh`).
 

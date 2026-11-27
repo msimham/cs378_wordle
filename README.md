@@ -36,6 +36,11 @@ the game's terminal UI so **you** play the race. When you quit the game, the scr
 the bot's board and the server's ranking. Each demo also has a test asserting the same
 claim (`tests/test_demo.py`, also run by `./check.sh`).
 
+Prefer a browser? Add `--web` to any demo (e.g. `python -m demo.race --web`). The same
+server also serves a web client at http://localhost:8765 and opens it for you; anyone
+else in the race can join by opening that page. Your board and the bot's are side by
+side: the bot's colors show live, and its words are revealed when the race ends.
+
 Add `--scripted` to any demo to skip the live game: a scripted player stands in for you
 and the script just prints. `./demo/run_all.sh` runs all three that way in about 15 s.
 More detail is in [demo/README.md](demo/README.md).
@@ -47,6 +52,7 @@ python -m demo.race                   # secret from seed 1124 (AXION)
 python -m demo.race --secret watch    # or any of the 2,315 answers
 python -m demo.race --players 3       # a friend joins: python -m game.tui --server ws://localhost:8765 --name bob
 python -m demo.race --host 0.0.0.0 --players 3   # the friend joins from another laptop
+python -m demo.race --web               # play in the browser at http://localhost:8765
 ```
 
 This starts the real websocket race server on localhost with the bot in it, then opens

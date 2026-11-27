@@ -53,8 +53,9 @@ class BotClient:
         self.name = name
         self.announce_bot = announce_bot  # False only for scripted stand-ins for humans (demos)
 
-    async def play(self, url: str) -> BotRaceResult:
-        result = BotRaceResult()
+    async def play(self, url: str, result: BotRaceResult | None = None) -> BotRaceResult:
+        """Play one race. Pass `result` to watch the history fill in while the race runs."""
+        result = BotRaceResult() if result is None else result
         async with connect(url) as ws:
             await ws.send(json.dumps({"type": "join", "name": self.name, "bot": self.announce_bot}))
             joined = await self._expect(ws, "joined")

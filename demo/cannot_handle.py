@@ -45,9 +45,9 @@ def main(argv=None) -> int:
           f"one of the 2,315 answers? {secret in rules.ANSWERS}\n")
     if not args.scripted:
         live = play_live(secret, name=args.name, players=args.players, host=args.host,
-                         port=args.port, intro=[
+                         port=args.port, web=args.web, show_bot=args.show_bot, intro=[
                              f"The server's secret is {secret.upper()}, which isn't one of the answers.",
-                             "Watch the bot's row in the TUI: after a few guesses it leaves (a forfeit).",
+                             "Watch the bot's row in the race panel: after a few guesses it leaves (a forfeit).",
                              f"You can still win by guessing {secret.upper()}."])
         if live is None:
             return 1

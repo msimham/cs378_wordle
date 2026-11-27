@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wordle Race</title>
+<style>
+  :root {
+    --bg: #121214; --panel: #1B1B1F; --border: #2A2A2E; --border2: #3A3A3E;
+    --text: #E6E6E8; --muted: #9A9AA2; --empty: #2E2E33; --err: #F2A35E; --ok: #7CC487;
+    --key: #3E3E44; --green: #538D4E; --yellow: #B59F3B; --gray: #3A3A3C; --ytext: #fff;
+  }
+  body.hc { --green: #F5793A; --yellow: #85C0F9; --ytext: #121214; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.4 ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  header { display: flex; justify-content: space-between; align-items: center;
+           padding: 12px 20px; border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: .5px; }
+  #clock { font-variant-numeric: tabular-nums; color: var(--muted); }
+  main { max-width: 1060px; margin: 24px auto; padding: 0 16px; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+  .err { color: var(--err); min-height: 1.4em; }
+  .ok { color: var(--ok); }
+  button { background: var(--key); color: var(--text); border: 0; border-radius: 4px;
+           font: inherit; font-weight: 600; cursor: pointer; padding: 10px 16px; }
+  input { background: var(--panel); color: var(--text); border: 1px solid var(--border2);
+          border-radius: 4px; padding: 10px; font: inherit; }
+  .layout { display: flex; gap: 32px; flex-wrap: wrap; justify-content: center; }
+  .board { display: grid; grid-template-rows: repeat(6, 54px); gap: 6px; }
+  .row { display: grid; grid-template-columns: repeat(5, 54px); gap: 6px; }
+  .cap { font-size: 12px; letter-spacing: 1px; color: var(--muted); margin: 0 0 8px; font-weight: 700; }
+  .cap span { font-weight: 400; letter-spacing: 0; }
+  .note { font-size: 12px; color: var(--muted); margin: 8px 0 0; max-width: 294px; }
+  .tile { display: flex; align-items: center; justify-content: center; font-size: 28px;
+          font-weight: 700; text-transform: uppercase; border: 2px solid var(--empty); }
+  .tile.typed { border-color: var(--muted); }
+  .tile.s0, .tile.s1, .tile.s2 { border: 0; }
+  .s0 { background: var(--gray); } .s1 { background: var(--yellow); color: var(--ytext); }
+  .s2 { background: var(--green); color: #fff; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+           padding: 14px 16px; min-width: 300px; align-self: flex-start; }
+  .kb button.s0 { background: #232326; color: #6A6A72; }
+  .panel h2 { font-size: 12px; letter-spacing: 1px; color: var(--muted); margin: 0 0 10px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { padding: 4px 8px 4px 0; text-align: left; }
+  th { font-size: 12px; color: var(--muted); }
+  .pips { letter-spacing: 2px; }
+  .kb { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+  .kb div { display: flex; gap: 5px; justify-content: center; }
+  .kb button { padding: 14px 0; width: 38px; text-transform: uppercase; }
+  .kb button.wide { width: 62px; font-size: 12px; }
+  .secret { display: flex; gap: 6px; margin: 8px 0 20px; }
+  .secret .tile { width: 52px; height: 52px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>WORDLE RACE <span id="who" class="muted"></span></h1>
+  <div><span id="clock"></span> &nbsp;
+    <button id="palette" title="Toggle color palette">colors</button></div>
+</header>
+<main>
+  <section id="join">
+    <p>Race the bot (and anyone else who opens this page) on the same hidden word.
+       Fewest guesses wins; equal guesses is a draw.</p>
+    <form id="joinform"><input id="name" placeholder="your name" maxlength="12" autofocus>
+      <button>Join race</button></form>
+    <p id="joinerr" class="err"></p>
+  </section>
+
+  <section id="lobby" class="hidden">
+    <h2>Waiting for players...</h2>
+    <p class="muted">The race starts when everyone has joined.
+      Others can join by opening this same page.</p>
+  </section>
+
+  <section id="race" class="hidden">
+    <div class="layout">
+      <div>
+        <p class="cap" id="guessno"></p>
+        <div class="board" id="board"></div>
+        <p class="err" id="msg"></p>
+      </div>
+      <div>
+        <p class="cap" id="botcap"></p>
+        <div class="board" id="botboard"></div>
+        <p class="note" id="botnote"></p>
+      </div>
+      <div class="panel"><h2>RACE</h2>
+        <table id="standings"></table>
+        <p class="muted" style="font-size:12px;margin:10px 0 0" id="racenote"></p>
+      </div>
+    </div>
+    <div class="kb" id="kb"></div>
+  </section>
+
+  <section id="results" class="hidden">
+    <p class="muted">The word was</p>
+    <div class="secret" id="secret"></div>
+    <div class="layout" style="justify-content:flex-start">
+      <div><p class="cap" id="finalcap"></p><div class="board" id="finalboard"></div></div>
+      <div><p class="cap" id="finalbotcap"></p><div class="board" id="finalbotboard"></div>
+        <p class="note" id="finalbotnote"></p></div>
+      <div class="panel"><h2>RESULTS</h2>
+        <table id="ranking"></table>
+        <p class="muted" style="font-size:12px;margin:10px 0 0">Ranked by the server. Same place means a tie.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="error" class="hidden"><h2 class="err" id="errtext"></h2></section>
+</main>
+
+<script>
+const WIN = 242, MAX = 6;
+const $ = id => document.getElementById(id);
+const S = { name: "", phase: "join", history: [], buf: "", pending: false, opponents: {},
+            endAt: null, results: null, secret: null, mode: "server",
+            bot: { name: "bot", visible: false, history: [], patterns: [], gave_up: null } };
+let ws = null;
+
+// Same rules as game/rules.py: base-3 pattern, first letter most significant.
+function colors(code) {
+  const out = [];
+  for (let i = 0; i < 5; i++) { out.push(code % 3); code = Math.floor(code / 3); }
+  return out.reverse();
+}
+function feedback(guess, answer) {  // only used in the server's "client" feedback mode
+  const c = [0, 0, 0, 0, 0], left = {};
+  for (let i = 0; i < 5; i++) {
+    if (guess[i] === answer[i]) c[i] = 2; else left[answer[i]] = (left[answer[i]] || 0) + 1;
+  }
+  for (let i = 0; i < 5; i++) if (c[i] !== 2 && left[guess[i]] > 0) { c[i] = 1; left[guess[i]]--; }
+  return c.reduce((a, x) => a * 3 + x, 0);
+}
+const solved = () => S.history.length > 0 && S.history[S.history.length - 1][1] === WIN;
+const finished = () => solved() || S.history.length === MAX;
+
+function show(phase) {
+  S.phase = phase;
+  for (const id of ["join", "lobby", "race", "results", "error"]) $(id).classList.toggle("hidden", id !== phase);
+  render();
+}
+
+function connect(name) {
+  S.name = name;
+  ws = new WebSocket(`ws://${location.host}`);
+  ws.onopen = () => ws.send(JSON.stringify({ type: "join", name, bot: false }));
+  ws.onmessage = e => apply(JSON.parse(e.data));
+  ws.onclose = () => {
+    if (S.phase !== "results" && S.phase !== "error") fail("connection to the server was lost");
+  };
+}
+
+// The bot's board comes from the demo server (/bot.json): its colors during the race, and
+// its words once the race is over (or live, with --show-bot).
+async function fetchBot() {
+  try {
+    const v = await (await fetch("/bot.json", { cache: "no-store" })).json();
+    S.bot = { history: [], patterns: [], gave_up: null, ...v };
+  } catch (e) { /* server gone after the race: keep what we have */ }
+  render();
+}
+
+function fail(reason) { $("errtext").textContent = reason; show("error"); }
+
+function apply(m) {
+  switch (m.type) {
+    case "joined": S.mode = m.feedback || "server"; $("who").textContent = "· " + S.name; show("lobby"); break;
+    case "start":
+      S.opponents = {};
+      for (const p of m.players) if (p !== S.name) S.opponents[p] = { guesses: 0, solved: false, left: false };
+      S.endAt = Date.now() + m.seconds_left * 1000; S.secret = m.secret || null; show("race"); fetchBot(); break;
+    case "feedback": {
+      const code = m.pattern ?? feedback(m.guess, S.secret);
+      S.history.push([m.guess, code]); S.buf = ""; S.pending = false; $("msg").textContent = ""; break;
+    }
+    case "invalid": S.pending = false; $("msg").textContent = `"${m.word.trim().toUpperCase()}": ${m.reason}`; break;
+    case "progress":
+      Object.assign(S.opponents[m.name], { guesses: m.guesses, solved: m.solved });
+      if (m.name === S.bot.name) fetchBot();
+      break;
+    case "left":
+      if (S.opponents[m.name]) S.opponents[m.name].left = true;
+      if (m.name === S.bot.name) fetchBot();
+      break;
+    case "deadline": S.endAt = Date.now() + m.seconds_left * 1000; break;
+    case "results": S.results = m.ranking; S.secret = m.secret; show("results"); fetchBot(); return;
+    case "error":
+      if (m.reason === "name taken") {  // the server closes; let them pick another name
+        ws.onclose = null; $("joinerr").textContent = "that name is taken"; show("join");
+      }
+      else fail(m.reason);
+      return;
+  }
+  render();
+}
+
+function tile(letter, state) {
+  const d = document.createElement("div");
+  d.className = "tile " + (state === "typed" ? "typed" : state === "empty" ? "" : "s" + state);
+  d.textContent = letter;
+  return d;
+}
+
+// history: [[word, code]] (word "" = colors only); typing: show S.buf on the next row.
+function drawBoard(el, history, typing = false) {
+  el.innerHTML = "";
+  const rows = history.map(([w, c]) => colors(c).map((col, i) => [w[i] || "", col]));
+  if (typing && rows.length < MAX) rows.push([0, 1, 2, 3, 4].map(i => i < S.buf.length ? [S.buf[i], "typed"] : ["", "empty"]));
+  while (rows.length < MAX) rows.push(Array(5).fill(["", "empty"]));
+  for (const r of rows) {
+    const row = document.createElement("div"); row.className = "row";
+    for (const [ch, st] of r) row.appendChild(tile(ch, st));
+    el.appendChild(row);
+  }
+}
+
+const pips = n => "■".repeat(n) + "□".repeat(MAX - n);
+
+function render() {
+  if (S.phase === "race") {
+    drawBoard($("board"), S.history, !finished());
+    $("guessno").innerHTML = finished() ? "YOU <span>· waiting for the others to finish</span>"
+                                        : `YOU <span>· guess ${S.history.length + 1} of 6</span>`;
+    drawBot($("botcap"), $("botboard"), $("botnote"));
+    $("racenote").textContent = S.bot.visible ? "The bot's words are shown live (--show-bot)."
+                                              : "You see the bot's colors, not its words.";
+    const rows = [["you", S.history.length, solved(), false, finished()],
+                  ...Object.entries(S.opponents).map(([n, o]) => [n, o.guesses, o.solved, o.left, false])];
+    $("standings").innerHTML = rows.map(([n, used, sv, left, out]) => {
+      const [status, cls] = sv ? [`✓ solved in ${used}`, "ok"] : left ? ["left", "err"]
+        : (out || used === MAX) ? ["✗ out of guesses", "err"] : ["playing", "muted"];
+      return `<tr><td${n === "you" ? ' style="font-weight:700"' : ""}>${esc(n)}</td>` +
+             `<td class="pips">${pips(used)}</td><td class="${cls}">${status}</td></tr>`;
+    }).join("");
+    drawKeyboard();
+  } else if (S.phase === "results") {
+    $("secret").innerHTML = "";
+    for (const ch of S.secret) $("secret").appendChild(tile(ch, 2));
+    $("finalcap").innerHTML = `YOU <span>· ${S.history.length} guess${S.history.length === 1 ? "" : "es"}</span>`;
+    drawBoard($("finalboard"), S.history);
+    drawBot($("finalbotcap"), $("finalbotboard"), $("finalbotnote"));
+    $("ranking").innerHTML = "<tr><th>RANK</th><th>PLAYER</th><th>GUESSES</th><th></th></tr>" +
+      S.results.map(r => `<tr${r.name === S.name ? ' style="font-weight:700"' : ""}>` +
+        `<td>${r.solved ? r.place : "✗"}</td><td>${esc(r.name)}${r.name === S.name ? " (you)" : ""}</td>` +
+        `<td>${r.guesses}</td><td class="err">${r.dropped ? "left" : r.solved ? "" : "didn't solve"}</td></tr>`).join("");
+    $("clock").textContent = "finished";
+  }
+}
+
+function drawBot(cap, el, note) {
+  const o = S.opponents[S.bot.name] || { guesses: 0, solved: false, left: false };
+  const b = S.bot, n = b.patterns.length;
+  const state = o.solved ? `solved in ${n}` : o.left ? "left" : n === MAX ? "out of guesses" : `${n} guess${n === 1 ? "" : "es"}`;
+  cap.innerHTML = `${esc(b.name).toUpperCase()} <span>· ${state}</span>`;
+  drawBoard(el, b.visible ? b.history : b.patterns.map(c => ["", c]));
+  note.textContent = b.gave_up ? `The bot gave up: ${b.gave_up}.`
+    : b.visible ? "" : "The bot's words are revealed when the race ends.";
+}
+
+function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+
+function drawKeyboard() {
+  const best = {};
+  for (const [w, c] of S.history) colors(c).forEach((col, i) => { if (!(col <= best[w[i]])) best[w[i]] = col; });
+  const kb = $("kb"); kb.innerHTML = "";
+  ["qwertyuiop", "asdfghjkl", "+zxcvbnm-"].forEach(line => {
+    const row = document.createElement("div");
+    for (const k of line) {
+      const b = document.createElement("button");
+      if (k === "+") { b.textContent = "enter"; b.className = "wide"; b.onclick = () => key("Enter"); }
+      else if (k === "-") { b.textContent = "⌫"; b.className = "wide"; b.onclick = () => key("Backspace"); }
+      else { b.textContent = k; if (k in best) b.classList.add("s" + best[k]); b.onclick = () => key(k); }
+      row.appendChild(b);
+    }
+    kb.appendChild(row);
+  });
+}
+
+function key(k) {
+  if (S.phase !== "race" || finished() || S.pending) return;
+  if (k === "Enter") {
+    if (S.buf.length < 5) { $("msg").textContent = "need 5 letters"; return; }
+    ws.send(JSON.stringify({ type: "guess", word: S.buf })); S.pending = true;
+  } else if (k === "Backspace") { S.buf = S.buf.slice(0, -1); $("msg").textContent = ""; }
+  else if (k === "Escape") { S.buf = ""; $("msg").textContent = ""; }
+  else if (/^[a-z]$/i.test(k) && S.buf.length < 5) { S.buf += k.toLowerCase(); $("msg").textContent = ""; }
+  render();
+}
+
+document.addEventListener("keydown", e => {
+  if (S.phase !== "race" || e.metaKey || e.ctrlKey || e.altKey) return;
+  key(e.key); e.preventDefault();
+});
+$("joinform").onsubmit = e => {
+  e.preventDefault();
+  const name = $("name").value.trim();
+  if (!name) { $("joinerr").textContent = "pick a name"; return; }
+  if (name === "bot") { $("joinerr").textContent = "'bot' is the bot's name"; return; }
+  $("joinerr").textContent = ""; connect(name);
+};
+$("palette").onclick = e => { document.body.classList.toggle("hc"); e.target.blur(); };
+setInterval(() => {
+  if (S.phase !== "race" || S.endAt === null) return;
+  const s = Math.max(0, Math.floor((S.endAt - Date.now()) / 1000));
+  $("clock").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} left`;
+}, 200);
+const q = new URLSearchParams(location.search).get("name");
+if (q) $("name").value = q;
+</script>
+</body>
+</html>

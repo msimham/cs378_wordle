@@ -70,7 +70,7 @@ def main(argv=None) -> int:
 
     banner("DEMO 2, live: the same bug in a real game on localhost")
     live = play_live("macho", name=args.name, players=args.players, host=args.host,
-                     port=args.port, feedback=buggy_feedback, intro=[
+                     port=args.port, web=args.web, show_bot=args.show_bot, feedback=buggy_feedback, intro=[
                          "This server colors guesses with the buggy feedback. The secret is MACHO.",
                          "Guess SCAPA: the buggy server shows -Y--Y (A yellow at the end),",
                          "but the correct colors are -YY-- (C and the first A yellow).",

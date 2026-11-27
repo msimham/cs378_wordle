@@ -120,6 +120,60 @@ def test_live_race_with_the_injected_bug_shows_wrong_colors():
     assert replies[0]["pattern"] != rules.feedback("scapa", "macho")  # restored after the race
 
 
+def test_live_race_serves_the_browser_client_on_the_same_port():
+    import urllib.error
+    import urllib.request
+
+    live = LiveRace("axion", host="127.0.0.1", port=0)
+    live.start()
+    with urllib.request.urlopen(live.web_url + "/?name=you", timeout=5) as page:
+        assert page.headers["Content-Type"].startswith("text/html")
+        html = page.read().decode()
+    assert "new WebSocket(`ws://${location.host}`)" in html
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(live.web_url + "/nope", timeout=5)
+    assert e.value.code == 404
+    e.value.close()
+    replies, _ = _join_live(live, "you", "axion")  # websocket play on the same port
+    assert live.wait(10) and replies[0]["pattern"] == rules.WIN
+
+
+def test_browser_sees_bot_colors_live_and_its_words_only_after_the_race():
+    import json
+    import time
+    import urllib.request
+
+    live = LiveRace("axion", host="127.0.0.1", port=0, linger=2)
+    live.start()
+
+    def bot_view():
+        with urllib.request.urlopen(live.web_url + "/bot.json", timeout=5) as r:
+            return json.load(r)
+
+    async def run():
+        me = await Client.join(live.url, "you")
+        try:
+            await me.wait_for("start")
+            for _ in range(100):  # the bot finishes in milliseconds; you haven't guessed yet
+                view = await asyncio.to_thread(bot_view)
+                if len(view["patterns"]) == 4:
+                    break
+                await asyncio.sleep(0.05)
+            await me.guess("axion")
+            await me.wait_for("results")
+            return view, await asyncio.to_thread(bot_view)  # served for `linger` seconds
+        finally:
+            await me.ws.close()
+
+    during, after = asyncio.run(run())
+    words = ["soare", "cloot", "annoy", "axion"]
+    assert during["patterns"] == [rules.feedback(w, "axion") for w in words]
+    assert not during["visible"] and "history" not in during
+    assert not any(w in json.dumps(during) for w in words)
+    assert after["visible"] and [w for w, _ in after["history"]] == words
+    assert live.wait(10)
+
+
 def test_live_race_reports_a_busy_port():
     first = LiveRace("axion", host="127.0.0.1", port=0)
     first.start()
