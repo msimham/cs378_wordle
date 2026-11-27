@@ -68,7 +68,7 @@ def _git(*args: str) -> str | None:
 
 def build_meta(runtime_s: float, move_times: Sequence[float], extra: dict) -> dict:
     ms = np.array(move_times) * 1000 if move_times else np.array([0.0])
-    status = _git("status", "--porcelain")
+    status = _git("status", "--porcelain", "--untracked-files=no")
     return {
         "commit": _git("rev-parse", "HEAD") or "unknown",
         "dirty": bool(status) if status is not None else None,
