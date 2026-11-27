@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The one command: every check behind the project's claims. Exit 0 only if all pass.
 #
-#   ./check.sh                 uses A's feedback as the referee (WORDLE_FEEDBACK=module:function)
-#   REFEREE=b ./check.sh       development only, until A's rules engine exists
+#   pip install -r requirements.txt && ./check.sh
+#   (REFEREE=b uses the bot's own feedback_b as the referee instead of game.rules.feedback)
 set -euo pipefail
 cd "$(dirname "$0")"
 PY="${PYTHON:-python3}"
@@ -13,13 +13,8 @@ step() { printf '\n== %s\n' "$*"; }
 
 step "hand-written tests unchanged";      $PY -m checks sums
 step "pattern table built and validated"; $PY -m bot.patterns build
-step "unit, property, tiny-list tests";   $PY -m pytest -q
-step "checks on A's code";                $PY -m checks --referee "$REFEREE" allpairs selby ranker
-if [ -f tests/test_integration.py ]; then
-  step "real websocket server";           $PY -m pytest -q -m integration
-else
-  step "real websocket server: SKIPPED (no tests/test_integration.py until the server exists)"
-fi
+step "all tests: bot, game, bot vs real server";  $PY -m pytest -q
+step "checks on the game's feedback";             $PY -m checks --referee "$REFEREE" allpairs selby ranker
 
 step "benchmark: all, twice; candidates; baseline seeds 0-2"
 $PY -m bench --referee "$REFEREE" --pool all        --out "$OUT/greedy_all_entropy.json"

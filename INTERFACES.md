@@ -48,7 +48,7 @@ Rejected guesses (unknown word or hard-mode violation) do not count toward the 6
 
 Why an int: it fits in one byte, so the precomputed table is a 30 MB `uint8` NumPy array (`table[guess_index, answer_index]`), and the bot can bucket the remaining answers with `np.bincount` instead of a Python loop.
 
-Precomputed table: `scripts/build_table.py` writes `data/table.npy` (gitignored). Row order = sorted legal guesses, column order = `answers.txt` order.
+Precomputed table: owned by the bot side (`python -m bot.patterns build`, cached in `.cache/`, gitignored), since only the bot uses it. Row order = sorted legal guesses, column order = `answers.txt` order (also sorted). `checks/allpairs.py` verifies `rules.feedback` against it on all 30,030,180 pairs. Candidate filtering is likewise done by the bot (`bot/candidates.py`); `filter_candidates` above is not used by the game.
 
 ## 2. Player interface (what the bot implements)
 

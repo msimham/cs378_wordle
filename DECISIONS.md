@@ -6,11 +6,11 @@ in [docs/bot_design.md](docs/bot_design.md).
 
 Repository: https://github.com/msimham/cs378_wordle
 
-> **Referee caveat (until A's rules engine lands):** the runs below use `--referee b`, which
-> scores games with B's `feedback_b`. That function has passed the Selby replay (7,920
-> guesses, 0 mismatches). When A's `feedback` is available, `./check.sh` re-runs every
-> benchmark with it. Because the referee is recorded outside the hashed results, a correct
-> A implementation must reproduce these exact `results_sha256` values.
+> **Referee:** the committed results were produced with `--referee b` (the bot's own
+> `feedback_b`). Since merging Tony's code, `./check.sh` re-runs every benchmark with
+> `game.rules.feedback` as the referee (numpy 2.5.5, from `requirements.txt`). It reproduces
+> every committed `results_sha256` exactly. Tony's `feedback` also matches the bot's table
+> on all 30,030,180 pairs and replays Selby's tree with 0 mismatches.
 
 ---
 
@@ -107,6 +107,12 @@ in a race against humans.
 - **Selby tree downloaded, not regenerated:** `salet.easy.origwords.tree` from Selby's repo
   at a pinned commit, with its SHA-256 in `data/SOURCES.md`. It is the output of his solver,
   so it can be regenerated with `wordle.cpp` if required.
+- **Pattern encoding (agreed at integration):** the first letter is the most significant
+  digit (`color * 3**(4 - i)`). Tony's draft had the reverse. `game/rules.py` was switched,
+  and it is the same bug as mutant M4, which the all-pairs check would have caught.
+- **Bot joins races as an ordinary websocket client** (`bot/client.py`, `"bot": true` on
+  join). In hard-mode races it uses the `candidates` pool. Those words are consistent with
+  every pattern so far, so they always satisfy the hard-mode rule.
 - **Benchmark multiprocessing is not worth it:** 4 workers ran in 4.0 s against 4.3 s for
   one, because the memo already removes the repeated work. `--workers` exists, but the
   default is 1. The all-pairs check does use workers: 8.7 s against about 80 s on one core.
