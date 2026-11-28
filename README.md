@@ -312,6 +312,9 @@ carries a `Co-Authored-By: Claude` line, so `git log` shows it commit by commit.
 
 ## Changes from the proposal
 
+- The project itself changed: we dropped BioLitSynth because parts of it were agentic and
+  non-deterministic. We chose Wordle instead because it can be built deterministically and
+  is a fun game many people have played.
 - The pattern table and candidate filtering are on the bot side, because only the bot uses
   them. The game provides `feedback()`.
 - The winner rule is fewest guesses, and equal guesses is a draw. Time is never a tiebreak.
