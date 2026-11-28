@@ -182,7 +182,7 @@ def _bot_view_during_and_after(secret, my_words, bot_guesses, **kw):
 
 
 def test_browser_cannot_read_the_secret_from_the_bot_during_the_race():
-    """Regression (DEBUGGING.md): /bot.json used to serve the bot's colors live. The bot is
+    """Regression (commit 08788c9): /bot.json used to serve the bot's colors live. The bot is
     deterministic, so replaying it on those colors gives its words, and its last word is the
     secret: a player could win in 1 guess. Mid-race the server must give neither."""
     import json

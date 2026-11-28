@@ -21,7 +21,7 @@ Every demo takes these options:
 (`demo/web/index.html`), so the script opens http://localhost:8765 in your browser instead
 of the TUI. Type guesses or click the on-screen keyboard. The bot's board is beside
 yours: it stays hidden until the race ends, and then both boards are shown in full. (Its
-colors alone would give away the word; see [DEBUGGING.md](../DEBUGGING.md).) With `--players 3`, a friend joins
+colors alone would give away the word.) With `--players 3`, a friend joins
 by opening the same page (from another laptop, add `--host 0.0.0.0` and use
 `http://<IP>:8765`). When the race ends, the script prints the bot's board and the ranking.
 The page shows each demo's title and instructions at the top and, after the race, what

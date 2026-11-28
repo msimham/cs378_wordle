@@ -103,7 +103,7 @@ class LiveRace:
         gave up, if it did. Once the race is over (or with show_bot): everything.
 
         Not even its colors: the bot is deterministic, so replaying it on the colors gives
-        its words, and its last word is the secret (INTERFACES.md leak rule, DEBUGGING.md).
+        its words, and its last word is the secret (INTERFACES.md leak rule; fixed in 08788c9).
         The give-up message is cut before the history it lists."""
         over = self.server is not None and self.server.done.is_set()
         gave_up = self.bot_live.gave_up

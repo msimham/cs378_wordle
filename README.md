@@ -8,7 +8,7 @@ guesses wins. Equal guesses is a draw.
 - `bot/`, `bench/`, `checks/`: the solver bot, benchmark, and independent checks (Mahitha).
   The design is in [docs/bot_design.md](docs/bot_design.md).
 - Decisions and evidence: [DECISIONS.md](DECISIONS.md)
-- Debugging stories (symptom, cause, fix, check): [DEBUGGING.md](DEBUGGING.md)
+- Debugging story (symptom, cause, fix, check): [DEBUGGING.md](DEBUGGING.md)
 - Starting point, who built what, and agent use: [Starting point and credit](#starting-point-and-credit)
 - Demo: see [Demo](#demo) below, or `python -m demo.showcase` to watch all three in the browser
 
@@ -42,7 +42,7 @@ Prefer a browser? Add `--web` to any demo (e.g. `python -m demo.race --web`). Th
 server also serves a web client at http://localhost:8765 and opens it for you; anyone
 else in the race can join by opening that page. Your board and the bot's are side by
 side: the bot's board stays hidden during the race and is revealed when it ends, because
-its colors alone would give away the word ([DEBUGGING.md](DEBUGGING.md)). The page
+its colors alone would give away the word. The page
 starts with the demo's title and instructions and, after the race, explains what happened.
 
 Add `--scripted` to any demo to skip the live game: a scripted player stands in for you
@@ -284,7 +284,7 @@ ranking, and guess choice is our code.
 - **Tony also wrote:** [INTERFACES.md](INTERFACES.md), the contract between the two halves,
   and the tests for the game side (`tests/test_races.py`, `tests/test_session.py`,
   `tests/test_tui_smoke.py`, `tests/harness.py`). He found and fixed the browser demo's
-  secret leak ([DEBUGGING.md](DEBUGGING.md), commit `08788c9`).
+  secret leak (commit `08788c9`).
 - **Mahitha also wrote:** [docs/bot_design.md](docs/bot_design.md),
   [DECISIONS.md](DECISIONS.md), `check.sh`, the merge of the two halves (`73fddc2`), and
   the bot's websocket client (`bot/client.py`).
@@ -308,7 +308,7 @@ carries a `Co-Authored-By: Claude` line, so `git log` shows it commit by commit.
   an agent edits one. The bot design (section 10.4) lists which parts of the bot side were
   to be written by hand and which by the agent.
 - **Where the agent found something we had not:** asked to break the project, it found
-  that the browser demo gave away the secret. See [DEBUGGING.md](DEBUGGING.md).
+  that the browser demo gave away the secret (fixed in commit `08788c9`).
 
 ## Changes from the proposal
 
