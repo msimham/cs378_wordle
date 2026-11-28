@@ -43,6 +43,78 @@ in a race against humans.
 
 ---
 
+## D3. Winner rule: fewest guesses, or first to solve (owner: A)
+
+**Choice.** How the server ranks a race.
+- `fewest_guesses` (chosen): the fewest guesses wins, and equal guesses share a place.
+  Finish time is never compared.
+- `first_to_solve` (rejected): whoever solves earliest wins. This is the obvious rule for
+  something called a race, and it was the first idea.
+
+The worry with `first_to_solve` was the bot. It answers in milliseconds and a person takes
+seconds, so the clock might decide every race before skill could.
+
+**Change.** Both rules are in the code, so the comparison runs on the real ranking.
+- `0c2ae0a`: the interface drops time as a tiebreak.
+- `b0fb1fd`: `Race.ranking()` ranks by fewest guesses, and ties share a place.
+- `fd58bc9`: `first_to_solve` added as a second rule (`--rule` on the server), kept only so
+  this comparison can run.
+- `game/compare_rules.py`: the comparison itself.
+
+**Check.** `python -m game.compare_rules --live 25`. Every one of the 2,315 answers is
+raced twice through the real `Race` class, once per rule: the bot against one opponent.
+- The guesses are replayed from committed files. The bot's are its benchmark games, the
+  perfect player's are Selby's optimal tree, and the random player's are the baseline's.
+- Only the clock is made up: the bot guesses every 0.05 s and the opponent every 5 s.
+- "Fewer guesses, still lost" counts races where the opponent needed fewer guesses than
+  the bot and the rule still gave the bot first place.
+
+| opponent | rule | opponent wins | draws | bot wins | fewer guesses, still lost |
+|---|---|---|---|---|---|
+| perfect player (Selby) | fewest_guesses | 551 | 1,304 | 460 | 0 |
+| perfect player (Selby) | first_to_solve | 0 | 0 | 2,315 | 551 |
+| random player (seed 0) | fewest_guesses | 415 | 840 | 1,060 | 0 |
+| random player (seed 0) | first_to_solve | 0 | 0 | 2,315 | 415 |
+
+```
+real bot, real server, 25 races: whole solve took min 0.6 ms, median 7.8 ms, max 19.6 ms
+```
+
+- **Under `first_to_solve` the bot wins all 2,315 races, even against a perfect player.**
+  In 551 of them the perfect player needed fewer guesses and lost anyway.
+- **Under `fewest_guesses` the same perfect player wins 551, draws 1,304 and loses 460.**
+  The result follows the guessing.
+- **The clock is the only thing `first_to_solve` measures here.** The real bot's whole
+  solve took about 20 ms at most over real websockets (19.6 ms in the run above, 23.4 ms
+  in another; this number changes a little between runs, the table does not). With `--human-seconds 1` the table is
+  identical. With `--human-seconds 0.01` (faster than the bot, which no person is) it
+  flips: the perfect player wins all 2,315. The `fewest_guesses` rows do not move at all.
+- One race by hand: for WATCH the bot plays `soare clint bumph hatch watch` (5) and Selby's
+  player `salet corby humph watch` (4). `fewest_guesses` gives it to the opponent, and
+  `first_to_solve` gives it to the bot.
+
+`tests/test_compare_rules.py` pins these numbers, and `./check.sh` runs it.
+
+**Response.**
+- **Accepted: `fewest_guesses` is the default.** `first_to_solve` stays in the code only
+  for this comparison.
+- **Cost accepted: draws are the most common result.** Against the perfect player 1,304 of
+  2,315 races (56%) are draws. A time tiebreak would remove them, and would hand every one
+  to the bot, so we kept the draws.
+- **Added because of this choice: the shrinking time limit** (`f5a912f`). Once time stops
+  deciding the winner, nothing pushes a slow player to finish. So each human solve halves
+  the time left. Bot solves do not, because the bot would halve every race in its first
+  second.
+- **Rejected: slowing the bot down on purpose.** The winner would then depend on a number
+  we picked.
+
+**What this does not establish.** The opponents are stand-ins, not people. We have no
+recorded human games, and the 5 s per guess is an assumption. The conclusion only needs
+people to be slower than about 20 ms per race, but how often a real person beats the bot on
+guesses is not measured.
+
+---
+
 ## D4. Validation method: our own second implementation, or also Selby's tree (owner: B, graded)
 
 **Options.**
@@ -90,9 +162,8 @@ in a race against humans.
   bot uses it. A provides `feedback()` only. *Change from proposal: tell A, note in README.*
 - **Filtering is done only by the bot** (`CandidateFilter`). Players and the server don't
   need it, so it is off A's list. *Change from proposal.*
-- **Winner rule (D3, A's server implements it):** fewest guesses wins, and equal guesses is
-  a draw. Time is never a tiebreak, because the bot would win every tie on speed. B's
-  reference ranker implements it (`checks/ref_ranker.py`).
+- **Winner rule:** see D3 above. B's reference ranker implements the same rule
+  independently (`checks/ref_ranker.py`).
 - **The scorer comparison stays cut**, as in the proposal. `entropy` is graded. `worst_case`
   exists only to show that adding a scorer is one small class (design §0.2).
 - **Tie-break:** highest score, then a still-possible answer, then alphabetical. Entropy sums

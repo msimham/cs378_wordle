@@ -228,6 +228,7 @@ To play solo without a server, run `python -m game.tui`.
 | `python -m bench [--pool all\|candidates] [--bot random --seed N]` | plays all 2,315 answers and writes `results/*.json` |
 | `python -m bench.summary` | prints the evidence table |
 | `python -m checks allpairs selby ranker` | runs the bot side's checks on the game's code |
+| `python -m game.compare_rules [--live 25]` | races the bot against a perfect and a random player under both winner rules (DECISIONS.md D3) |
 | `python -m checks mutation` | runs the validation-method study (about 1 min) |
 | `pytest` / `pytest -m slow` | runs all fast tests (about 12 s) / the full-benchmark regression tests |
 
