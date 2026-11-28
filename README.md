@@ -8,6 +8,7 @@ guesses wins. Equal guesses is a draw.
 - `bot/`, `bench/`, `checks/`: the solver bot, benchmark, and independent checks (Mahitha).
   The design is in [docs/bot_design.md](docs/bot_design.md).
 - Decisions and evidence: [DECISIONS.md](DECISIONS.md)
+- Debugging story (symptom, cause, fix, check): [DEBUGGING.md](DEBUGGING.md)
 - Demo: see [Demo](#demo) below, or `python -m demo.showcase` to watch all three in the browser
 
 ## Setup and the one command
