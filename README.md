@@ -39,7 +39,8 @@ claim (`tests/test_demo.py`, also run by `./check.sh`).
 Prefer a browser? Add `--web` to any demo (e.g. `python -m demo.race --web`). The same
 server also serves a web client at http://localhost:8765 and opens it for you; anyone
 else in the race can join by opening that page. Your board and the bot's are side by
-side: the bot's colors show live, and its words are revealed when the race ends. The page
+side: the bot's board stays hidden during the race and is revealed when it ends, because
+its colors alone would give away the word ([DEBUGGING.md](DEBUGGING.md)). The page
 starts with the demo's title and instructions and, after the race, explains what happened.
 
 Add `--scripted` to any demo to skip the live game: a scripted player stands in for you
@@ -157,9 +158,9 @@ guess, but it isn't an answer.
   stops with `ValueError: no answer is consistent with this history`. It doesn't guess
   nonsense.
 - Live, you watch it happen in the TUI. After 4 guesses the bot is marked "left" (a
-  forfeit). You can still win by guessing QAJAQ. In the browser (`--web`), the bot's board
-  shows its 4 guesses and why it gave up, and after the race the page explains the case and
-  the softer limit below.
+  forfeit). You can still win by guessing QAJAQ. In the browser (`--web`), the page says
+  why the bot gave up, and after the race it shows the bot's 4 guesses and explains the case
+  and the softer limit below.
 - `game.rules.pick_secret()` only picks real answers, so this needs a hand-set secret, such
   as a newer NYT word. The proposal left those out of scope.
 

@@ -58,7 +58,8 @@ class Showcase:
                     "autoplay": cfg["autoplay"], "hub": self.url, "demo": n}
             # linger: keep serving the bot's board after the race, for the end-of-race reveal
             live = LiveRace(cfg["secret"], host=self.host, port=0, feedback=cfg["feedback"],
-                            linger=600, page=page)
+                            linger=600, page=page,
+                            show_bot=True)  # nobody competes here, so the bot's board is live
             live.start()
             self.current = live
             return live

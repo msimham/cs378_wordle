@@ -147,12 +147,12 @@ def test_live_race_serves_the_browser_client_on_the_same_port():
     assert live.wait(10) and replies[0]["pattern"] == rules.WIN
 
 
-def test_browser_sees_bot_colors_live_and_its_words_only_after_the_race():
+def _bot_view_during_and_after(secret, my_words, bot_guesses, **kw):
+    """/bot.json fetched mid-race (the bot has played, you haven't) and after the race."""
     import json
-    import time
     import urllib.request
 
-    live = LiveRace("axion", host="127.0.0.1", port=0, linger=2)
+    live = LiveRace(secret, host="127.0.0.1", port=0, linger=2, **kw)
     live.start()
 
     def bot_view():
@@ -164,23 +164,53 @@ def test_browser_sees_bot_colors_live_and_its_words_only_after_the_race():
         try:
             await me.wait_for("start")
             for _ in range(100):  # the bot finishes in milliseconds; you haven't guessed yet
-                view = await asyncio.to_thread(bot_view)
-                if len(view["patterns"]) == 4:
+                if len(live.bot_live.history) == bot_guesses:
                     break
                 await asyncio.sleep(0.05)
-            await me.guess("axion")
+            await asyncio.sleep(0.1)  # let a give-up be recorded too
+            during = await asyncio.to_thread(bot_view)
+            for w in my_words:
+                await me.guess(w)
             await me.wait_for("results")
-            return view, await asyncio.to_thread(bot_view)  # served for `linger` seconds
+            return during, await asyncio.to_thread(bot_view)  # served for `linger` seconds
         finally:
             await me.ws.close()
 
     during, after = asyncio.run(run())
-    words = ["soare", "cloot", "annoy", "axion"]
-    assert during["patterns"] == [rules.feedback(w, "axion") for w in words]
-    assert not during["visible"] and "history" not in during
-    assert not any(w in json.dumps(during) for w in words)
-    assert after["visible"] and [w for w, _ in after["history"]] == words
     assert live.wait(10)
+    return during, after
+
+
+def test_browser_cannot_read_the_secret_from_the_bot_during_the_race():
+    """Regression (DEBUGGING.md): /bot.json used to serve the bot's colors live. The bot is
+    deterministic, so replaying it on those colors gives its words, and its last word is the
+    secret: a player could win in 1 guess. Mid-race the server must give neither."""
+    import json
+
+    words = ["soare", "cloot", "annoy", "axion"]
+    during, after = _bot_view_during_and_after("axion", ["axion"], 4)
+    assert not during["visible"]
+    assert "patterns" not in during and "history" not in during
+    codes = [rules.feedback(w, "axion") for w in words]
+    text = json.dumps(during)
+    assert not any(w in text for w in words) and str(codes)[1:-1] not in text
+    assert after["visible"] and [list(h) for h in after["history"]] == [list(h) for h in zip(words, codes)]
+
+
+def test_browser_cannot_read_the_bots_words_when_it_gives_up():
+    """The bot's give-up error lists its whole history; mid-race only the reason is served."""
+    import json
+
+    words = ["soare", "clint", "midgy", "kappa"]
+    during, after = _bot_view_during_and_after("qajaq", ["qajaq"], 4)
+    assert during["gave_up"] == "no answer is consistent with this history"
+    assert not any(w in json.dumps(during) for w in words) and "history" not in during
+    assert [w for w, _ in after["history"]] == words
+
+
+def test_show_bot_is_the_only_way_to_see_the_bot_live():
+    during, _ = _bot_view_during_and_after("axion", ["axion"], 4, show_bot=True)
+    assert during["visible"] and [w for w, _ in during["history"]] == ["soare", "cloot", "annoy", "axion"]
 
 
 def test_browser_gets_the_demo_page_info():

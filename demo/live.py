@@ -52,8 +52,9 @@ class LiveRace:
         self.page = page or {}
         self.linger = linger  # seconds to keep serving after the race, so a browser can
                               # still fetch the bot's board for the end-of-race reveal
-        # The browser shows the bot's colors live and its words once the race ends;
-        # show_bot shows the words live too.
+        # The browser gets the bot's board only once the race ends. Its colors alone would
+        # give away the secret (see bot_view). show_bot shows the board live, for races
+        # nobody is competing in (the showcase).
         self.show_bot = show_bot
         self.bot_live = BotRaceResult()  # the bot's history, filled in as it plays
         self.feedback = feedback  # replaces game.rules.feedback on the server (demo 2's bug)
@@ -98,15 +99,19 @@ class LiveRace:
             self._thread.join(5)
 
     def bot_view(self) -> dict:
-        """What the browser may see of the bot's board. During the race: its colors only,
-        not its words (show_bot sends the words too). Once the race is over: everything."""
+        """What the browser may see of the bot's board. During the race: nothing but why it
+        gave up, if it did. Once the race is over (or with show_bot): everything.
+
+        Not even its colors: the bot is deterministic, so replaying it on the colors gives
+        its words, and its last word is the secret (INTERFACES.md leak rule, DEBUGGING.md).
+        The give-up message is cut before the history it lists."""
         over = self.server is not None and self.server.done.is_set()
-        view = {"name": self.bot_name, "visible": self.show_bot or over,
-                "patterns": [code for _, code in self.bot_live.history],
-                "gave_up": self.bot_live.gave_up}
-        if view["visible"]:
-            view["history"] = [list(h) for h in self.bot_live.history]
-        return view
+        gave_up = self.bot_live.gave_up
+        if not (self.show_bot or over):
+            return {"name": self.bot_name, "visible": False,
+                    "gave_up": gave_up and gave_up.split(": [")[0]}
+        return {"name": self.bot_name, "visible": True, "gave_up": gave_up,
+                "history": [list(h) for h in self.bot_live.history]}
 
     def _process_request(self, connection, request):
         """Websocket upgrades go to the race; plain HTTP gets the browser client."""
@@ -238,8 +243,8 @@ def _play_web(secret: str, *, name: str, players: int, host: str, port: int,
     for line in intro:
         print(f"  {line}")
     print(f"\n  Play in your browser: {page}")
-    print("  The bot's board is beside yours: " + ("words and colors live (--show-bot)." if show_bot
-          else "its colors show live; its words are revealed when the race ends."))
+    print("  The bot's board is beside yours: " + ("shown live (--show-bot)." if show_bot
+          else "it is revealed when the race ends."))
     if players > 2:
         print(f"  {players - 2} more player(s) must join before it starts: open {live.web_url}")
         if host in ("0.0.0.0", "::"):
@@ -281,7 +286,7 @@ def add_live_args(ap) -> None:
     ap.add_argument("--web", action="store_true",
                     help="play in the browser at http://localhost:PORT instead of the terminal")
     ap.add_argument("--show-bot", action="store_true",
-                    help="(browser) show the bot's words live too, not just its colors")
+                    help="(browser) show the bot's board live; this gives away the secret")
     ap.add_argument("--name", default=default_name(), help="your name in the race")
     ap.add_argument("--players", type=int, default=2,
                     help="players including the bot (2 = you vs the bot)")

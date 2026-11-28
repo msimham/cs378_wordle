@@ -10,7 +10,7 @@ Every demo takes these options:
 | option | what it does |
 |---|---|
 | `--web` | play in the browser at http://localhost:8765 instead of the terminal UI |
-| `--show-bot` | (browser) show the bot's words live too, not just its colors |
+| `--show-bot` | (browser) show the bot's board live; this gives away the secret, so it is for watching only |
 | `--name NAME` | your name in the race (default: `$USER`) |
 | `--players N` | players including the bot (default 2: you vs. the bot) |
 | `--host 0.0.0.0` | lets other laptops on the same network join |
@@ -20,8 +20,8 @@ Every demo takes these options:
 **In the browser:** add `--web` to any demo. The same port also serves a web client
 (`demo/web/index.html`), so the script opens http://localhost:8765 in your browser instead
 of the TUI. Type guesses or click the on-screen keyboard. The bot's board is beside
-yours: its colors fill in live as it guesses, but its words stay hidden until the race
-ends, and then both boards are shown in full. With `--players 3`, a friend joins
+yours: it stays hidden until the race ends, and then both boards are shown in full. (Its
+colors alone would give away the word; see [DEBUGGING.md](../DEBUGGING.md).) With `--players 3`, a friend joins
 by opening the same page (from another laptop, add `--host 0.0.0.0` and use
 `http://<IP>:8765`). When the race ends, the script prints the bot's board and the ranking.
 The page shows each demo's title and instructions at the top and, after the race, what
