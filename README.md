@@ -9,6 +9,7 @@ guesses wins. Equal guesses is a draw.
   The design is in [docs/bot_design.md](docs/bot_design.md).
 - Decisions and evidence: [DECISIONS.md](DECISIONS.md)
 - Debugging story (symptom, cause, fix, check): [DEBUGGING.md](DEBUGGING.md)
+- Starting point, who built what, and agent use: [Starting point and credit](#starting-point-and-credit)
 - Demo: see [Demo](#demo) below, or `python -m demo.showcase` to watch all three in the browser
 
 ## Setup and the one command
@@ -238,6 +239,75 @@ To play solo without a server, run `python -m game.tui`.
 | greedy entropy, pool=candidates | 3.5991 | 8 | 11 |
 | random baseline (seed 0) | 3.9365 | 11 | 51 |
 | optimum (Selby, SALET) | 3.4212 | | |
+
+## Starting point and credit
+
+### Starting point
+
+We started from an empty repository. The tag `start` marks it: commit `97174f2`, which
+holds a one-line README and nothing else. There is no fork and no earlier code of ours.
+
+```bash
+git diff --stat start..main                  # everything we added
+git log --oneline start..main                # every commit, in order
+git log --oneline --author=huangktony        # Tony's commits
+git log --oneline --author=Mahitha           # Mahitha's commits
+```
+
+On GitHub: https://github.com/msimham/cs378_wordle/compare/start...main
+
+What we did not write:
+
+| What | Where it came from | Used for |
+|---|---|---|
+| `data/answers.txt`, `data/allowed.txt` | cfreshman's gists of the original Wordle lists | the 2,315 answers and 12,972 legal guesses |
+| `data/selby_salet_tree.txt` | Alex Selby's solver output (github.com/alex1770/wordle) | the outside answer key for our checks, and the 7,920 optimum |
+| numpy, websockets, pytest, rich | PyPI, pinned in `requirements.txt` | arrays, the network connection, tests, terminal colors |
+
+Links, commits, and SHA-256 hashes for the data files are in
+[data/SOURCES.md](data/SOURCES.md). The libraries move bytes and draw text. Every rule,
+ranking, and guess choice is our code.
+
+### Who built what
+
+| Component | Owner | Files | What it decides |
+|---|---|---|---|
+| Rules engine | Tony | `game/rules.py`, `game/session.py` | the colors for a guess (repeated letters included), which guesses are legal, hard mode |
+| Race core | Tony | `game/race.py` | whose guess counts, when a race is over, the ranking and ties, the shrinking time limit, forfeits |
+| Race server and clients | Tony | `game/server.py`, `game/net.py`, `game/tui.py` | the websocket messages, what each player may see, joins and disconnects |
+| Solver bot | Mahitha | `bot/` | which word to guess next |
+| Benchmark | Mahitha | `bench/`, `results/` | the bot's score over all 2,315 answers, and the gates it must pass |
+| Independent checks | Mahitha | `checks/`, `tests/handwritten/` | whether Tony's `feedback` and ranking are right, from sources Tony's code never saw |
+| Demos and browser player | Mahitha | `demo/` | the three demo races and the web page |
+
+- **Tony also wrote:** [INTERFACES.md](INTERFACES.md), the contract between the two halves,
+  and the tests for the game side (`tests/test_races.py`, `tests/test_session.py`,
+  `tests/test_tui_smoke.py`, `tests/harness.py`). He found and fixed the browser demo's
+  secret leak ([DEBUGGING.md](DEBUGGING.md), commit `08788c9`).
+- **Mahitha also wrote:** [docs/bot_design.md](docs/bot_design.md),
+  [DECISIONS.md](DECISIONS.md), `check.sh`, the merge of the two halves (`73fddc2`), and
+  the bot's websocket client (`bot/client.py`).
+- **Where the halves touched:** Tony's draft `feedback` numbered the colors with the last
+  letter as the biggest digit, and the bot used the first. Mahitha switched `game/rules.py`
+  at the merge (`f46f9d1`). Tony changed `demo/` once, for the leak fix.
+- **Tony's rules are not checked by Tony's code.** Mahitha's checks test his `feedback`
+  and ranking against her own second implementation and against Selby's tree.
+
+### Agent use
+
+We used Claude Code (Anthropic's coding agent) throughout. Every commit after `start`
+carries a `Co-Authored-By: Claude` line, so `git log` shows it commit by commit.
+
+- **What the agent did:** wrote most of the code and tests from our specs, one small
+  commit at a time, and ran the checks.
+- **What we did:** chose the project, wrote the specs (INTERFACES.md and the bot design),
+  made the decisions in DECISIONS.md, and read and accepted or rejected each change.
+- **Kept away from the agent:** the cases in `tests/handwritten/` are written by hand. A
+  file of hashes (`tests/handwritten/SHA256SUMS`) records them, and `./check.sh` fails if
+  an agent edits one. The bot design (section 10.4) lists which parts of the bot side were
+  to be written by hand and which by the agent.
+- **Where the agent found something we had not:** asked to break the project, it found
+  that the browser demo gave away the secret. See [DEBUGGING.md](DEBUGGING.md).
 
 ## Changes from the proposal
 
