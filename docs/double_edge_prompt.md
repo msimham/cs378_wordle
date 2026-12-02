@@ -36,6 +36,17 @@ Read Part I in full, INTERFACES.md and DECISIONS.md before writing code.
     - `--opponent bot`: one human seat, plus the bot client started in the same process.
       Use `bot.duel_client` if it exists. If it doesn't exist yet, put the startup behind
       one function and test the bot mode with a fake client.
+    - **How the bot is started (agreed after kickoff; INTERFACES.md §5–6):**
+      - `DuelServer` has a `handler(ws)` method that is the websocket handler, as in
+        `RaceServer`. Tests serve it with `websockets.serve(server.handler, "localhost", 0)`,
+        so the server may not choose its own port.
+      - When the human's `join` arrives in bot mode, start the bot as a task:
+        `start_bot(url, name="bot", style=bot_style, seed=seed)`. `url` is
+        `ws://localhost:<port>`, with the port the human connected to (read it from the
+        human's websocket). Don't use the `--port` value, which a test may not use.
+      - When `start_bot` is `None` (the default), use `bot.duel_client.run_duel_bot`.
+        Mahitha's integration test passes `run_duel_bot` explicitly and checks that the bot
+        joins and plays to `results`.
   - Chess clocks from the server clock, with the bot charged `bot_move_seconds` per move.
   - `"duel full"` for a third join.
   - Serves `demo/web/duel.html` at `/duel`, the way `demo/live.py` serves
