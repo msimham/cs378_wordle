@@ -6,127 +6,200 @@
 <title>Double Edge</title>
 <style>
   :root {
-    --bg: #121214; --panel: #1B1B1F; --border: #2A2A2E; --border2: #3A3A3E;
+    --bg: #0E0E10; --panel: #17171A; --panel2: #1D1D21; --border: #2A2A2E; --border2: #3A3A3E;
     --text: #E6E6E8; --muted: #9A9AA2; --empty: #2E2E33; --err: #F2A35E; --ok: #7CC487;
     --key: #3E3E44; --green: #538D4E; --yellow: #B59F3B; --gray: #3A3A3C; --ytext: #fff;
-    --bar: #6C8EBF;
+    --them: #4DB6AC; --you: #E8833A; --me: #5B8DEF;
   }
-  body.hc { --green: #F5793A; --yellow: #85C0F9; --ytext: #121214; }
+  body.hc { --green: #F5793A; --yellow: #85C0F9; --ytext: #121214; --them: #B07CFF; --you: #E060B0; --me: #6EE7B7; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
          font: 15px/1.4 ui-sans-serif, system-ui, -apple-system, sans-serif; }
-  header { display: flex; justify-content: space-between; align-items: center;
-           padding: 12px 16px; border-bottom: 1px solid var(--border); }
-  header h1 { font-size: 17px; margin: 0; letter-spacing: .5px; }
-  main { max-width: 1100px; margin: 20px auto; padding: 0 16px; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px;
+           padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  .hl { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
+  .hr { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--muted); }
+  header h1 { font-size: 15px; margin: 0; letter-spacing: 1px; }
+  #info { font-size: 13px; color: var(--muted); }
+  #info b { color: var(--text); }
+  #palette { padding: 5px 10px; font-size: 12px; background: var(--panel2); border: 1px solid var(--border2); }
+  main { max-width: 1000px; margin: 20px auto; padding: 0 16px; }
   .hidden { display: none !important; }
   .muted { color: var(--muted); }
-  .err { color: var(--err); min-height: 1.4em; }
+  .err { color: var(--err); min-height: 1.4em; margin: 6px 0; }
   .ok { color: var(--ok); }
   button { background: var(--key); color: var(--text); border: 0; border-radius: 4px;
            font: inherit; font-weight: 600; cursor: pointer; padding: 10px 16px; }
+  button.go { background: #3F7A45; color: #fff; }
+  body.hc button.go { background: #2F6EA8; }
   button:disabled { opacity: .4; cursor: default; }
   input { background: var(--panel); color: var(--text); border: 1px solid var(--border2);
-          border-radius: 4px; padding: 10px; font: inherit; }
-  .layout { display: flex; gap: 24px; flex-wrap: wrap; justify-content: center; }
-  .cap { font-size: 12px; letter-spacing: 1px; color: var(--muted); margin: 0 0 8px; font-weight: 700; }
+          border-radius: 4px; padding: 10px; font: inherit; min-width: 0; }
+  .cap { font-size: 11px; letter-spacing: 1px; color: var(--muted); margin: 0 0 8px; font-weight: 700; text-transform: uppercase; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; }
+  .row2 { display: flex; gap: 12px; }
+  .row2 > * { flex: 1; min-width: 0; }
+  .form { display: flex; gap: 8px; }
+  .form input { flex: 1; }
+  /* lobby */
+  .card { max-width: 440px; }
+  .card h2 { margin: 0 0 10px; font-size: 16px; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+  .facts div { background: var(--panel2); border: 1px solid var(--border); border-radius: 4px; padding: 8px; }
+  .facts b { display: block; font-size: 18px; }
+  .facts span { font-size: 10px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+  /* choose */
+  #secret { font-size: 32px; font-weight: 700; letter-spacing: 8px; text-transform: uppercase; width: 100%; padding: 8px 12px; }
+  .secretrow { display: flex; gap: 10px; align-items: stretch; max-width: 460px; }
+  .secretrow button { white-space: nowrap; }
+  #expo { margin: 12px 0 0; min-height: 1.5em; font-variant-numeric: tabular-nums; }
+  #expo .low { color: var(--err); font-weight: 700; }
+  details { margin-top: 18px; max-width: 460px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 12px; letter-spacing: 1px; font-weight: 700; text-transform: uppercase; }
+  details ol { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+  /* clocks */
+  .pill { background: var(--panel2); border: 1px solid var(--border); border-radius: 5px; padding: 4px 10px;
+          font-size: 12px; letter-spacing: .5px; white-space: nowrap; }
+  .pill b { font-size: 16px; margin-left: 6px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .pill.turn { border-color: var(--ok); }
+  .pill.turn b { color: var(--ok); }
+  /* meters */
+  .meters { margin-bottom: 16px; }
+  .mcard .top { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; letter-spacing: 1px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+  .big { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 6px 0 4px; }
+  .big small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .bar { height: 8px; background: var(--empty); border-radius: 4px; overflow: hidden; }
+  .bar i { display: block; height: 100%; }
+  #bthem { background: var(--them); } #byou { background: var(--you); }
+  .mcard.them .big { color: var(--them); } .mcard.you .big { color: var(--you); }
+  /* guesses */
   .board { display: flex; flex-direction: column; gap: 5px; }
-  .row { display: flex; gap: 5px; align-items: center; }
   .grow { display: flex; gap: 10px; align-items: center; border-left: 3px solid var(--border2); padding-left: 6px; }
-  .grow.mine { border-left-color: var(--ok); }
-  .grow.theirs { border-left-color: var(--err); border-left-style: dashed; }  /* dashed: not color alone */
+  .grow.mine { border-left-color: var(--me); }
+  .grow.theirs { border-left-color: var(--you); border-left-style: dashed; }  /* dashed: not color alone */
   .grow .tiles { display: flex; gap: 5px; }
   .strip { display: flex; gap: 2px; }
   .strip i { width: 14px; height: 14px; border-radius: 2px; }
-  .ghdr { font-size: 11px; color: var(--muted); text-align: right; margin: 0 0 4px; }
+  .ghdr { font-size: 11px; color: var(--muted); margin: 0 0 6px; }
   .tile { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
           font-size: 22px; font-weight: 700; text-transform: uppercase; border: 2px solid var(--empty); }
   .tile.typed { border-color: var(--muted); }
   .tile.s0, .tile.s1, .tile.s2 { border: 0; }
   .s0 { background: var(--gray); } .s1 { background: var(--yellow); color: var(--ytext); }
   .s2 { background: var(--green); color: #fff; }
-  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
-           padding: 14px 16px; }
-  .panel h2 { font-size: 12px; letter-spacing: 1px; color: var(--muted); margin: 0 0 10px; }
-  table { border-collapse: collapse; width: 100%; }
-  td, th { padding: 4px 8px 4px 0; text-align: left; }
-  th { font-size: 12px; color: var(--muted); }
-  .clocks { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-  .clk { background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
-         padding: 8px 14px; min-width: 130px; }
-  .clk.turn { border-color: var(--ok); }
-  .clk b { font-size: 22px; font-variant-numeric: tabular-nums; display: block; }
-  .meter { margin: 0 0 10px; max-width: 360px; }
-  .big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
-  .big small { font-size: 13px; font-weight: 400; color: var(--muted); }
-  .bar { height: 10px; background: var(--empty); border-radius: 5px; overflow: hidden; margin-top: 3px; }
-  .bar i { display: block; height: 100%; background: var(--bar); }
-  .kb { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+  #guessform { display: flex; gap: 8px; margin-top: 14px; }
+  #guessform input { flex: 1; font-size: 20px; font-weight: 700; letter-spacing: 6px; text-transform: uppercase; }
+  #preview { min-height: 1.8em; margin: 8px 0 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  #preview .strip i { width: 16px; height: 16px; }
+  .kb { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
   .kb div { display: flex; gap: 4px; justify-content: center; }
-  .kb button { padding: 12px 0; width: 30px; text-transform: uppercase; }
-  .kb button.wide { width: 54px; font-size: 12px; }
+  .kb button { padding: 12px 0; flex: 1; min-width: 0; max-width: 40px; text-transform: uppercase; }
+  .kb button.wide { flex: 1.6; max-width: 64px; font-size: 12px; }
   .kb button.s0 { background: #232326; color: #6A6A72; }
   .kb button.s1 { background: var(--yellow); color: var(--ytext); }
   .kb button.s2 { background: var(--green); color: #fff; }
-  @media (min-width: 500px) { .kb button { width: 38px; } .kb button.wide { width: 62px; } }
+  /* game over */
+  .overgrid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
+  .overgrid > div, .panel { min-width: 0; }
+  .chartwrap { overflow-x: auto; padding-bottom: 4px; }
+  .chart { display: flex; align-items: flex-end; gap: 6px; min-width: min-content; }
+  .grp { width: 58px; flex: none; text-align: center; font-size: 11px; color: var(--muted); }
+  .bars { height: 150px; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+  .bars div { width: 20px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+  .bars span { font-size: 10px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .bars i { display: block; width: 100%; min-height: 2px; border-radius: 2px 2px 0 0; }
+  .bars .t i { background: var(--them); } .bars .y i { background: var(--you); }
+  .grp b { display: block; color: var(--text); margin-top: 4px; letter-spacing: .5px; }
+  .legend { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+  .legend i:first-child { margin-left: 0; }
+  .moment { margin-top: 12px; border-color: #5A4524; background: #1D1810; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  th { font-size: 11px; color: var(--muted); font-weight: 700; }
+  td:first-child, th:first-child { text-align: left; }
+  tr.total td { font-size: 20px; font-weight: 700; border-bottom: 0; }
+  @media (max-width: 560px) {
+    .overgrid { grid-template-columns: minmax(0, 1fr); }
+    .row2 { flex-direction: column; }
+    .facts { grid-template-columns: repeat(2, 1fr); }
+    .tile { width: 36px; height: 36px; font-size: 20px; }
+    .grow .tiles { gap: 4px; } .grow { gap: 8px; }
+    #secret { font-size: 26px; letter-spacing: 5px; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>DOUBLE EDGE <span id="who" class="muted"></span></h1>
-  <button id="palette" title="Toggle color palette">colors</button>
+  <div class="hl"><h1>DOUBLE EDGE</h1><span id="info"></span></div>
+  <div class="hr"><span id="right"></span><button id="palette" title="Toggle color palette">colors</button></div>
 </header>
 <main>
   <section id="join">
-    <p>Two players, two hidden words. Find theirs before they find yours.</p>
-    <form id="joinform"><input id="name" placeholder="your name" maxlength="12" autofocus>
-      <button>Join</button></form>
+    <p class="cap">Your name</p>
+    <form id="joinform" class="form" style="max-width:360px"><input id="name" placeholder="your name" maxlength="12" autofocus>
+      <button class="go">Join</button></form>
     <p id="joinerr" class="err"></p>
   </section>
 
   <section id="lobby" class="hidden">
-    <h2>Waiting for opponent...</h2>
-    <p class="muted" id="lobbyinfo"></p>
+    <div class="panel card">
+      <h2>Waiting for opponent...</h2>
+      <div class="facts" id="facts"></div>
+      <p class="muted" id="lobbyinfo" style="margin:0"></p>
+    </div>
   </section>
 
   <section id="choose" class="hidden">
-    <h2 id="choosehead">Choose your secret word</h2>
-    <p class="muted">Pick any answer word. Your opponent will try to find it. A random one is picked if time runs out. <b id="countdown"></b></p>
-    <form id="secretform"><input id="secret" placeholder="5 letters" maxlength="5"
-      autocomplete="off" autocapitalize="off" spellcheck="false"> <button id="secretbtn">Set word</button></form>
+    <p class="cap">Your secret</p>
+    <form id="secretform" class="secretrow"><input id="secret" placeholder="_____" maxlength="5"
+      autocomplete="off" autocapitalize="off" spellcheck="false"> <button id="secretbtn" class="go">Lock it in</button></form>
+    <p id="expo"></p>
     <p class="err" id="secreterr"></p>
     <p class="ok" id="secretok"></p>
+    <details id="how"><summary>How to play</summary>
+      <ol>
+        <li>Each of you picks a secret word and hunts the other's.</li>
+        <li>Turns alternate. Every guess shows colors on both words.</li>
+        <li>You both see every guess, so your word leaks as they play.</li>
+        <li>First to find the other's word wins.</li>
+      </ol>
+    </details>
   </section>
 
   <section id="play" class="hidden">
-    <div class="clocks" id="clocks"></div>
-    <div class="layout">
-      <div>
-        <p class="ghdr">tiles: their word · squares: yours · solid edge: your guess</p>
-        <div class="board" id="guesses"></div>
-      </div>
-      <div style="flex:1;min-width:260px">
-        <div class="panel">
-          <h2>EXPOSURE</h2>
-          <div class="meter"><span id="mthem"></span><div class="bar"><i id="bthem"></i></div></div>
-          <div class="meter"><span id="myou"></span><div class="bar"><i id="byou"></i></div></div>
-        </div>
-        <p class="cap" id="turnline" style="margin-top:14px"></p>
-        <div class="row" id="typed"></div>
-        <p class="err" id="msg"></p>
-      </div>
+    <div class="row2 meters">
+      <div class="panel mcard them"><div class="top"><span>Their word</span></div>
+        <div class="big" id="nthem"></div><div class="bar"><i id="bthem"></i></div></div>
+      <div class="panel mcard you"><div class="top"><span>Your word</span></div>
+        <div class="big" id="nyou"></div><div class="bar"><i id="byou"></i></div></div>
     </div>
+    <p class="ghdr">tiles: their word · squares: yours</p>
+    <div class="board" id="guesses"></div>
+    <form id="guessform"><input id="guess" placeholder="guess" maxlength="5" autocomplete="off"
+      autocapitalize="off" spellcheck="false"><button class="go" id="guessbtn">Guess</button></form>
+    <div id="preview"></div>
+    <p class="err" id="msg"></p>
     <div class="kb" id="kb"></div>
   </section>
 
   <section id="over" class="hidden">
-    <h2 id="overhead"></h2>
-    <p class="muted" id="oversub"></p>
-    <div class="layout" style="justify-content:flex-start">
-      <div class="panel"><h2>SECRETS</h2><table id="secrets"></table></div>
-      <div class="panel"><h2>SCORE</h2><table id="scores"></table></div>
+    <div id="overbody">
+      <p class="muted" id="oversecrets" style="margin:0 0 12px"></p>
+      <div class="overgrid">
+        <div>
+          <p class="cap">Answers still possible after each turn (log scale)</p>
+          <p class="legend" id="legend"></p>
+          <div class="panel"><div class="chartwrap"><div class="chart" id="chart"></div></div></div>
+          <div class="panel moment" id="moment"></div>
+        </div>
+        <div>
+          <p class="cap">Game score</p>
+          <div class="panel"><table id="scores"></table></div>
+          <div class="panel hidden" id="matchbox" style="margin-top:12px"></div>
+        </div>
+      </div>
     </div>
-    <p class="muted" id="overnext" style="margin-top:14px"></p>
   </section>
 
   <section id="error" class="hidden"><h2 class="err" id="errtext"></h2></section>
@@ -136,24 +209,69 @@
 const $ = id => document.getElementById(id);
 const S = { name: "", phase: "join", opp: "", maxG: 7, games: 1, game: 0, mySecret: "",
             turns: [], used: {}, cands: {}, toMove: null, clocks: {}, clockAt: 0,
-            secretEnd: 0, buf: "", over: false, finished: false };
+            secretEnd: 0, buf: "", over: false, finished: false, hist: [], mine: [], joined: null };
 let ws = null;
 
+// ==PURE== (no DOM below this line until ==/PURE==; the checks extract this block)
+const ANSWERS = "aback abase abate abbey abbot abhor abide abled abode abort about above abuse abyss acorn acrid actor acute adage adapt adept admin admit adobe adopt adore adorn adult affix afire afoot afoul after again agape agate agent agile aging aglow agony agora agree ahead aider aisle alarm album alert algae alibi alien align alike alive allay alley allot allow alloy aloft alone along aloof aloud alpha altar alter amass amaze amber amble amend amiss amity among ample amply amuse angel anger angle angry angst anime ankle annex annoy annul anode antic anvil aorta apart aphid aping apnea apple apply apron aptly arbor ardor arena argue arise armor aroma arose array arrow arson artsy ascot ashen aside askew assay asset atoll atone attic audio audit augur aunty avail avert avian avoid await awake award aware awash awful awoke axial axiom axion azure bacon badge badly bagel baggy baker baler balmy banal banjo barge baron basal basic basil basin basis baste batch bathe baton batty bawdy bayou beach beady beard beast beech beefy befit began begat beget begin begun being belch belie belle belly below bench beret berry berth beset betel bevel bezel bible bicep biddy bigot bilge billy binge bingo biome birch birth bison bitty black blade blame bland blank blare blast blaze bleak bleat bleed bleep blend bless blimp blind blink bliss blitz bloat block bloke blond blood bloom blown bluer bluff blunt blurb blurt blush board boast bobby boney bongo bonus booby boost booth booty booze boozy borax borne bosom bossy botch bough boule bound bowel boxer brace braid brain brake brand brash brass brave bravo brawl brawn bread break breed briar bribe brick bride brief brine bring brink briny brisk broad broil broke brood brook broom broth brown brunt brush brute buddy budge buggy bugle build built bulge bulky bully bunch bunny burly burnt burst bused bushy butch butte buxom buyer bylaw cabal cabby cabin cable cacao cache cacti caddy cadet cagey cairn camel cameo canal candy canny canoe canon caper caput carat cargo carol carry carve caste catch cater catty caulk cause cavil cease cedar cello chafe chaff chain chair chalk champ chant chaos chard charm chart chase chasm cheap cheat check cheek cheer chess chest chick chide chief child chili chill chime china chirp chock choir choke chord chore chose chuck chump chunk churn chute cider cigar cinch circa civic civil clack claim clamp clang clank clash clasp class clean clear cleat cleft clerk click cliff climb cling clink cloak clock clone close cloth cloud clout clove clown cluck clued clump clung coach coast cobra cocoa colon color comet comfy comic comma conch condo conic copse coral corer corny couch cough could count coupe court coven cover covet covey cower coyly crack craft cramp crane crank crash crass crate crave crawl craze crazy creak cream credo creed creek creep creme crepe crept cress crest crick cried crier crime crimp crisp croak crock crone crony crook cross croup crowd crown crude cruel crumb crump crush crust crypt cubic cumin curio curly curry curse curve curvy cutie cyber cycle cynic daddy daily dairy daisy dally dance dandy datum daunt dealt death debar debit debug debut decal decay decor decoy decry defer deign deity delay delta delve demon demur denim dense depot depth derby deter detox deuce devil diary dicey digit dilly dimly diner dingo dingy diode dirge dirty disco ditch ditto ditty diver dizzy dodge dodgy dogma doing dolly donor donut dopey doubt dough dowdy dowel downy dowry dozen draft drain drake drama drank drape drawl drawn dread dream dress dried drier drift drill drink drive droit droll drone drool droop dross drove drown druid drunk dryer dryly duchy dully dummy dumpy dunce dusky dusty dutch duvet dwarf dwell dwelt dying eager eagle early earth easel eaten eater ebony eclat edict edify eerie egret eight eject eking elate elbow elder elect elegy elfin elide elite elope elude email embed ember emcee empty enact endow enema enemy enjoy ennui ensue enter entry envoy epoch epoxy equal equip erase erect erode error erupt essay ester ether ethic ethos etude evade event every evict evoke exact exalt excel exert exile exist expel extol extra exult eying fable facet faint fairy faith false fancy fanny farce fatal fatty fault fauna favor feast fecal feign fella felon femme femur fence feral ferry fetal fetch fetid fetus fever fewer fiber fibre ficus field fiend fiery fifth fifty fight filer filet filly filmy filth final finch finer first fishy fixer fizzy fjord flack flail flair flake flaky flame flank flare flash flask fleck fleet flesh flick flier fling flint flirt float flock flood floor flora floss flour flout flown fluff fluid fluke flume flung flunk flush flute flyer foamy focal focus foggy foist folio folly foray force forge forgo forte forth forty forum found foyer frail frame frank fraud freak freed freer fresh friar fried frill frisk fritz frock frond front frost froth frown froze fruit fudge fugue fully fungi funky funny furor furry fussy fuzzy gaffe gaily gamer gamma gamut gassy gaudy gauge gaunt gauze gavel gawky gayer gayly gazer gecko geeky geese genie genre ghost ghoul giant giddy gipsy girly girth given giver glade gland glare glass glaze gleam glean glide glint gloat globe gloom glory gloss glove glyph gnash gnome godly going golem golly gonad goner goody gooey goofy goose gorge gouge gourd grace grade graft grail grain grand grant grape graph grasp grass grate grave gravy graze great greed green greet grief grill grime grimy grind gripe groan groin groom grope gross group grout grove growl grown gruel gruff grunt guard guava guess guest guide guild guile guilt guise gulch gully gumbo gummy guppy gusto gusty gypsy habit hairy halve handy happy hardy harem harpy harry harsh haste hasty hatch hater haunt haute haven havoc hazel heady heard heart heath heave heavy hedge hefty heist helix hello hence heron hilly hinge hippo hippy hitch hoard hobby hoist holly homer honey honor horde horny horse hotel hotly hound house hovel hover howdy human humid humor humph humus hunch hunky hurry husky hussy hutch hydro hyena hymen hyper icily icing ideal idiom idiot idler idyll igloo iliac image imbue impel imply inane inbox incur index inept inert infer ingot inlay inlet inner input inter intro ionic irate irony islet issue itchy ivory jaunt jazzy jelly jerky jetty jewel jiffy joint joist joker jolly joust judge juice juicy jumbo jumpy junta junto juror kappa karma kayak kebab khaki kinky kiosk kitty knack knave knead kneed kneel knelt knife knock knoll known koala krill label labor laden ladle lager lance lanky lapel lapse large larva lasso latch later lathe latte laugh layer leach leafy leaky leant leapt learn lease leash least leave ledge leech leery lefty legal leggy lemon lemur leper level lever libel liege light liken lilac limbo limit linen liner lingo lipid lithe liver livid llama loamy loath lobby local locus lodge lofty logic login loopy loose lorry loser louse lousy lover lower lowly loyal lucid lucky lumen lumpy lunar lunch lunge lupus lurch lurid lusty lying lymph lynch lyric macaw macho macro madam madly mafia magic magma maize major maker mambo mamma mammy manga mange mango mangy mania manic manly manor maple march marry marsh mason masse match matey mauve maxim maybe mayor mealy meant meaty mecca medal media medic melee melon mercy merge merit merry metal meter metro micro midge midst might milky mimic mince miner minim minor minty minus mirth miser missy mocha modal model modem mogul moist molar moldy money month moody moose moral moron morph mossy motel motif motor motto moult mound mount mourn mouse mouth mover movie mower mucky mucus muddy mulch mummy munch mural murky mushy music musky musty myrrh nadir naive nanny nasal nasty natal naval navel needy neigh nerdy nerve never newer newly nicer niche niece night ninja ninny ninth noble nobly noise noisy nomad noose north nosey notch novel nudge nurse nutty nylon nymph oaken obese occur ocean octal octet odder oddly offal offer often olden older olive ombre omega onion onset opera opine opium optic orbit order organ other otter ought ounce outdo outer outgo ovary ovate overt ovine ovoid owing owner oxide ozone paddy pagan paint paler palsy panel panic pansy papal paper parer parka parry parse party pasta paste pasty patch patio patsy patty pause payee payer peace peach pearl pecan pedal penal pence penne penny perch peril perky pesky pesto petal petty phase phone phony photo piano picky piece piety piggy pilot pinch piney pinky pinto piper pique pitch pithy pivot pixel pixie pizza place plaid plain plait plane plank plant plate plaza plead pleat plied plier pluck plumb plume plump plunk plush poesy point poise poker polar polka polyp pooch poppy porch poser posit posse pouch pound pouty power prank prawn preen press price prick pride pried prime primo print prior prism privy prize probe prone prong proof prose proud prove prowl proxy prude prune psalm pubic pudgy puffy pulpy pulse punch pupal pupil puppy puree purer purge purse pushy putty pygmy quack quail quake qualm quark quart quash quasi queen queer quell query quest queue quick quiet quill quilt quirk quite quota quote quoth rabbi rabid racer radar radii radio rainy raise rajah rally ralph ramen ranch randy range rapid rarer raspy ratio ratty raven rayon razor reach react ready realm rearm rebar rebel rebus rebut recap recur recut reedy refer refit regal rehab reign relax relay relic remit renal renew repay repel reply rerun reset resin retch retro retry reuse revel revue rhino rhyme rider ridge rifle right rigid rigor rinse ripen riper risen riser risky rival river rivet roach roast robin robot rocky rodeo roger rogue roomy roost rotor rouge rough round rouse route rover rowdy rower royal ruddy ruder rugby ruler rumba rumor rupee rural rusty sadly safer saint salad sally salon salsa salty salve salvo sandy saner sappy sassy satin satyr sauce saucy sauna saute savor savoy savvy scald scale scalp scaly scamp scant scare scarf scary scene scent scion scoff scold scone scoop scope score scorn scour scout scowl scram scrap scree screw scrub scrum scuba sedan seedy segue seize semen sense sepia serif serum serve setup seven sever sewer shack shade shady shaft shake shaky shale shall shalt shame shank shape shard share shark sharp shave shawl shear sheen sheep sheer sheet sheik shelf shell shied shift shine shiny shire shirk shirt shoal shock shone shook shoot shore shorn short shout shove shown showy shrew shrub shrug shuck shunt shush shyly siege sieve sight sigma silky silly since sinew singe siren sissy sixth sixty skate skier skiff skill skimp skirt skulk skull skunk slack slain slang slant slash slate slave sleek sleep sleet slept slice slick slide slime slimy sling slink sloop slope slosh sloth slump slung slunk slurp slush slyly smack small smart smash smear smell smelt smile smirk smite smith smock smoke smoky smote snack snail snake snaky snare snarl sneak sneer snide sniff snipe snoop snore snort snout snowy snuck snuff soapy sober soggy solar solid solve sonar sonic sooth sooty sorry sound south sower space spade spank spare spark spasm spawn speak spear speck speed spell spelt spend spent sperm spice spicy spied spiel spike spiky spill spilt spine spiny spire spite splat split spoil spoke spoof spook spool spoon spore sport spout spray spree sprig spunk spurn spurt squad squat squib stack staff stage staid stain stair stake stale stalk stall stamp stand stank stare stark start stash state stave stead steak steal steam steed steel steep steer stein stern stick stiff still stilt sting stink stint stock stoic stoke stole stomp stone stony stood stool stoop store stork storm story stout stove strap straw stray strip strut stuck study stuff stump stung stunk stunt style suave sugar suing suite sulky sully sumac sunny super surer surge surly sushi swami swamp swarm swash swath swear sweat sweep sweet swell swept swift swill swine swing swirl swish swoon swoop sword swore sworn swung synod syrup tabby table taboo tacit tacky taffy taint taken taker tally talon tamer tango tangy taper tapir tardy tarot taste tasty tatty taunt tawny teach teary tease teddy teeth tempo tenet tenor tense tenth tepee tepid terra terse testy thank theft their theme there these theta thick thief thigh thing think third thong thorn those three threw throb throw thrum thumb thump thyme tiara tibia tidal tiger tight tilde timer timid tipsy titan tithe title toast today toddy token tonal tonga tonic tooth topaz topic torch torso torus total totem touch tough towel tower toxic toxin trace track tract trade trail train trait tramp trash trawl tread treat trend triad trial tribe trice trick tried tripe trite troll troop trope trout trove truce truck truer truly trump trunk truss trust truth tryst tubal tuber tulip tulle tumor tunic turbo tutor twang tweak tweed tweet twice twine twirl twist twixt tying udder ulcer ultra umbra uncle uncut under undid undue unfed unfit unify union unite unity unlit unmet unset untie until unwed unzip upper upset urban urine usage usher using usual usurp utile utter vague valet valid valor value valve vapid vapor vault vaunt vegan venom venue verge verse verso verve vicar video vigil vigor villa vinyl viola viper viral virus visit visor vista vital vivid vixen vocal vodka vogue voice voila vomit voter vouch vowel vying wacky wafer wager wagon waist waive waltz warty waste watch water waver waxen weary weave wedge weedy weigh weird welch welsh wench whack whale wharf wheat wheel whelp where which whiff while whine whiny whirl whisk white whole whoop whose widen wider widow width wield wight willy wimpy wince winch windy wiser wispy witch witty woken woman women woody wooer wooly woozy wordy world worry worse worst worth would wound woven wrack wrath wreak wreck wrest wring wrist write wrong wrote wrung wryly yacht yearn yeast yield young youth zebra zesty zonal".split(" ");
+const ANSWER_SET = new Set(ANSWERS);
+const N_ALL = ANSWERS.length;
+
 // Same rules as game/rules.py: base-3 pattern, first letter most significant.
+function feedback(guess, answer) {
+  const c = [0, 0, 0, 0, 0], left = {};
+  for (let i = 0; i < 5; i++) {
+    if (guess[i] === answer[i]) c[i] = 2; else left[answer[i]] = (left[answer[i]] || 0) + 1;
+  }
+  for (let i = 0; i < 5; i++) {
+    if (c[i] !== 2 && left[guess[i]] > 0) { c[i] = 1; left[guess[i]]--; }
+  }
+  return c[0] * 81 + c[1] * 27 + c[2] * 9 + c[3] * 3 + c[4];
+}
 function colors(code) {
   const out = [];
   for (let i = 0; i < 5; i++) { out.push(code % 3); code = Math.floor(code / 3); }
   return out.reverse();
 }
-function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
 const UP = s => String(s).toUpperCase();
+const EXPOSE_OPENERS = ["soare", "slate", "moist"];
+// How many answers still fit `secret` after `g` is played (all that give the same colors).
+function fitAfter(g, secret) {
+  const p = feedback(g, secret);
+  let n = 0;
+  for (const a of ANSWERS) if (feedback(g, a) === p) n++;
+  return n;
+}
+function narrow(list, word, pat) { return list.filter(a => feedback(word, a) === pat); }
+function recordGuess(hist, m, me, opp) {
+  hist.push({ by: m.by, word: m.word, you: m.public_candidates[me], them: m.public_candidates[opp] });
+}
+// Key moment: the turn that brought your word to its final count (else theirs, if yours never moved).
+function keyMoment(hist, me, opp) {
+  for (const k of ["you", "them"]) {
+    for (let i = hist.length - 1; i >= 1; i--) {
+      if (hist[i][k] !== hist[i - 1][k]) {
+        const h = hist[i];
+        return `Turn ${i} · ${UP(h.word)} (${h.by === me ? "You" : h.by}): ${k === "you" ? "your" : "their"} word went ${hist[i - 1][k]} → ${h[k]}.`;
+      }
+    }
+  }
+  return "";
+}
+// ==/PURE==
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+const fmt = n => n === undefined ? "all" : Number(n).toLocaleString("en-US");
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 function show(phase) {
   S.phase = phase;
   for (const id of ["join", "lobby", "choose", "play", "over", "error"]) $(id).classList.toggle("hidden", id !== phase);
+  if (phase !== "play" && phase !== "over") $("right").innerHTML = "";
   render();
 }
-function fail(reason) { S.finished = true; $("errtext").textContent = reason; show("error"); }
+function fail(reason) { S.finished = true; $("info").textContent = ""; $("errtext").textContent = reason; show("error"); }
+function gameOf() { return S.games > 1 ? `Game ${S.game} of ${S.games}` : "Game"; }
 
 function connect(name) {
   if (ws && ws.readyState <= WebSocket.OPEN) return;   // already joining: ignore a double click
@@ -164,34 +282,35 @@ function connect(name) {
   ws.onclose = () => { if (!S.finished) fail("connection to the server was lost"); };
 }
 
-const REASONS = { solved: "found the other word", defended: "the other player ran out of guesses",
-                  flag: "the other player ran out of time", forfeit: "the other player left",
-                  draw: "nobody found a word in time" };
-function reasonText(o) {
-  if (o.reason === "draw" || o.winner === null) return "Draw: no one found the other's word.";
+function resultParts(o) {
+  if (o.reason === "draw" || o.winner === null) return { head: "Draw", why: "no one found the other's word" };
   const you = o.winner === S.name;
   const why = { solved: you ? "you found their word" : "they found your word",
                 defended: you ? "they ran out of guesses" : "you ran out of guesses",
                 flag: you ? "they ran out of time" : "you ran out of time",
                 forfeit: you ? "they left" : "you left" }[o.reason] || o.reason;
-  return (you ? "You win" : S.opp + " wins") + ": " + why + ".";
+  return { head: you ? "You won" : "You lost", why };
 }
 
 function apply(m) {
   switch (m.type) {
     case "joined":
-      S.maxG = m.max_guesses; S.games = m.games;
-      $("who").textContent = "· " + S.name;
+      S.maxG = m.max_guesses; S.games = m.games; S.joined = m;
+      $("info").innerHTML = `<b>${esc(S.name)}</b>`;
+      $("facts").innerHTML = [[m.opponent === "bot" ? "Bot" : "Friend", "opponent"], [m.games, "games"],
+        [m.max_guesses, "guesses"], [mmss(Math.round(m.clock_seconds)), "clock"]]
+        .map(([v, l]) => `<div><b>${esc(v)}</b><span>${l}</span></div>`).join("");
       $("lobbyinfo").textContent = m.opponent !== "friend" ? "" : /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
         ? "Your friend needs your computer's network address (not localhost), the same port, and /duel."
         : `Your friend can join at ${location.host}/duel.`;
       show("lobby"); return;
     case "choose_secret":
       S.game = m.game; S.secretEnd = Date.now() + m.seconds_left * 1000;
-      S.turns = []; S.used = {}; S.cands = {}; S.buf = ""; S.over = false; S.mySecret = "";
+      S.turns = []; S.used = {}; S.cands = {}; S.buf = ""; S.over = false; S.mySecret = ""; S.hist = [];
+      S.clocks = {}; S.clockAt = 0; S.toMove = null;
       $("secret").value = ""; $("secret").disabled = false; $("secretbtn").disabled = false;
-      $("secreterr").textContent = ""; $("secretok").textContent = "";
-      $("choosehead").textContent = S.games > 1 ? `Game ${m.game} of ${S.games}: choose your secret word` : "Choose your secret word";
+      $("secreterr").textContent = ""; $("secretok").textContent = ""; $("expo").innerHTML = "";
+      $("how").open = m.game === 1;
       show("choose"); return;
     case "secret_set":
       S.mySecret = m.word; $("secreterr").textContent = "";
@@ -200,46 +319,56 @@ function apply(m) {
     case "start":
       S.opp = m.players.find(p => p !== S.name) || "";
       S.used = { [S.name]: 0, [S.opp]: 0 }; S.turns = []; S.over = false; S.buf = ""; S.pending = false; $("msg").textContent = "";
+      S.hist = [{ by: null, word: "", you: N_ALL, them: N_ALL }]; S.mine = ANSWERS.slice(); S.cands = {};
+      S.clocks = {}; S.clockAt = 0; S.toMove = null;
+      $("guess").value = "";
       show("play"); return;
     case "turn":
       S.toMove = m.to_move; S.clocks = m.clocks; S.clockAt = Date.now(); break;
     case "guessed":
       S.turns.push({ by: m.by, word: m.word, p: m.patterns });
       S.used[m.by] = (S.used[m.by] || 0) + 1; S.cands = m.public_candidates;
+      recordGuess(S.hist, m, S.name, S.opp);
+      S.mine = narrow(S.mine, m.word, m.patterns[S.name]);
       if (m.by === S.name) { S.buf = ""; S.pending = false; $("msg").textContent = ""; }
       break;
     case "invalid":
       S.pending = false;
-      if (S.phase === "choose") $("secreterr").textContent = m.reason;
+      if (S.phase === "choose") { $("secreterr").textContent = m.reason; $("secretbtn").disabled = false; }
       else $("msg").textContent = `"${UP(S.buf)}": ${m.reason}`;
       break;
-    case "game_over":
+    case "game_over": {
       S.over = true; S.toMove = null;
-      $("overhead").textContent = `Game ${m.game} of ${S.games} over`;
-      $("oversub").textContent = reasonText(m.outcome);
-      const names = Object.keys(m.score);
-      $("secrets").innerHTML = names.map(n => `<tr><td>${esc(n)}${n === S.name ? " (you)" : ""}</td><td><b>${UP(m.secrets[n])}</b></td></tr>`).join("");
-      $("scores").innerHTML = "<tr><th></th><th>win</th><th>speed</th><th>clock</th><th>cover</th><th>total</th></tr>" +
-        names.map(n => { const s = m.score[n];
-          return `<tr${n === S.name ? ' style="font-weight:700"' : ""}><td>${esc(n)}</td><td>${s.win}</td><td>${s.speed}</td><td>${s.clock}</td><td>${s.cover}</td><td>${s.total}</td></tr>`; }).join("");
-      $("overnext").textContent = m.game < S.games ? "Next game starting soon..." : "";
+      const r = resultParts(m.outcome);
+      $("info").innerHTML = `${gameOf()} · <b>${r.head}</b> · ${esc(r.why)}`;
+      $("right").textContent = m.game < S.games ? "Next game starting…" : "";
+      $("overbody").classList.remove("hidden"); $("matchbox").classList.add("hidden");
+      const names = [S.name, S.opp].filter(n => n in m.score);
+      $("oversecrets").innerHTML = `Their word: <b>${esc(UP(m.secrets[S.opp] || ""))}</b> · Your word: <b>${esc(UP(m.secrets[S.name] || ""))}</b>`;
+      $("scores").innerHTML = `<tr><th></th>${names.map(n => `<th>${n === S.name ? "You" : esc(n)}</th>`).join("")}</tr>` +
+        ["win", "speed", "clock", "cover"].map(k => `<tr><td>${k}</td>${names.map(n => `<td>${m.score[n][k]}</td>`).join("")}</tr>`).join("") +
+        `<tr class="total"><td>total</td>${names.map(n => `<td>${m.score[n].total}</td>`).join("")}</tr>`;
+      drawChart();
       show("over"); return;
+    }
     case "results": {
       S.finished = true;
       const e = Object.entries(m.match), top = Math.max(...e.map(x => x[1]));
       const winners = e.filter(x => x[1] === top).map(x => x[0]);
-      $("overnext").innerHTML = "<b>Match totals:</b> " + e.map(([n, v]) => `${esc(n)} ${v}`).join(", ") + ". " +
-        (winners.length > 1 ? "The match is a draw." : winners[0] === S.name ? "You win the match!" : `${esc(winners[0])} wins the match.`);
-      show("over"); return;
+      $("right").textContent = "";
+      $("matchbox").classList.remove("hidden");
+      $("matchbox").innerHTML = `<p class="cap">Match total</p><table>` +
+        e.map(([n, v]) => `<tr><td>${n === S.name ? "You" : esc(n)}</td><td><b>${v}</b></td></tr>`).join("") + `</table><p style="margin:10px 0 0"><b>` +
+        (winners.length > 1 ? "The match is a draw." : winners[0] === S.name ? "You win the match!" : `${esc(winners[0])} wins the match.`) + `</b></p>`;
+      show("over"); $("right").textContent = ""; return;
     }
     case "left":
       S.finished = true;
-      $("overhead").textContent = "Game over";
-      $("oversub").textContent = `${m.name} left: you win by forfeit.`;
-      $("secrets").innerHTML = ""; $("scores").innerHTML = ""; $("overnext").textContent = "";
+      $("info").innerHTML = `<b>Game over</b> · ${esc(m.name)} left: you win by forfeit`;
+      $("overbody").classList.add("hidden"); $("right").innerHTML = "";
       show("over"); return;
     case "error":
-      if (m.reason === "name taken") { ws.onclose = null; $("joinerr").textContent = "that name is taken"; show("join"); }
+      if (m.reason === "name taken") { ws.onclose = null; ws = null; $("joinerr").textContent = "that name is taken"; show("join"); }
       else fail(m.reason === "duel full" ? "The duel is full." : m.reason);
       return;
   }
@@ -248,43 +377,59 @@ function apply(m) {
 
 function tile(ch, cls) { return `<div class="tile ${cls}">${esc(ch)}</div>`; }
 function myTurn() { return S.phase === "play" && !S.over && S.toMove === S.name; }
+const strip = pat => `<span class="strip">${colors(pat).map(c => `<i class="s${c}"></i>`).join("")}</span>`;
 
 function drawGuesses() {
   $("guesses").innerHTML = S.turns.map(t => {
     const mine = t.by === S.name;
     return `<div class="grow ${mine ? "mine" : "theirs"}" title="${mine ? "your guess" : "their guess"}"><div class="tiles">` +
-      colors(t.p[S.opp]).map((c, i) => tile(t.word[i], "s" + c)).join("") + `</div><div class="strip">` +
-      colors(t.p[S.name]).map(c => `<i class="s${c}"></i>`).join("") + `</div></div>`;
+      colors(t.p[S.opp]).map((c, i) => tile(t.word[i], "s" + c)).join("") + `</div>` + strip(t.p[S.name]) + `</div>`;
   }).join("");
 }
 
-function meter(label, n, spanId, barId) {
-  const num = n === undefined ? "all" : n;
-  $(spanId).innerHTML = `${label}<div class="big">${num} <small>answers left</small></div>`;
-  $(barId).style.width = n === undefined ? "100%" : Math.max(2, 100 * Math.log(Math.max(n, 1)) / Math.log(2315)) + "%";
+function meter(n, numId, barId) {
+  $(numId).innerHTML = `${fmt(n)} <small>answers left</small>`;
+  $(barId).style.width = n === undefined ? "100%" : Math.max(2, 100 * Math.log(Math.max(n, 1)) / Math.log(N_ALL)) + "%";
+}
+
+function drawPreview() {
+  const el = $("preview");
+  if (!myTurn() || S.buf.length < 5 || !S.mySecret) { el.innerHTML = ""; return; }
+  const p = feedback(S.buf, S.mySecret), n = narrow(S.mine, S.buf, p).length;
+  el.innerHTML = `<span>on your word:</span>${strip(p)}<span>→ <b style="color:var(--text)">${n}</b> left</span>`;
 }
 
 function drawClocks() {
   if (S.phase !== "play") return;
   const el = Date.now() - S.clockAt;
-  $("clocks").innerHTML = [S.name, S.opp].map(n => {
+  $("right").innerHTML = [S.name, S.opp].map(n => {
     let s = S.clocks[n] ?? 0;
     if (!S.over && S.toMove === n) s -= el / 1000;
     s = Math.max(0, Math.ceil(s));
-    return `<div class="clk ${S.toMove === n && !S.over ? "turn" : ""}"><span class="muted">${esc(n)}${n === S.name ? " (you)" : ""}</span>` +
-           `<b>${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</b>` +
-           `<span class="muted">guess ${S.used[n] || 0} of ${S.maxG}</span></div>`;
+    return `<span class="pill ${S.toMove === n && !S.over ? "turn" : ""}">${n === S.name ? (S.toMove === n && !S.over ? "YOUR TURN" : "YOU") : esc(UP(n))}<b>${mmss(s)}</b></span>`;
   }).join("");
+}
+
+function drawChart() {
+  const H = S.hist, h = n => Math.max(0, 100 * Math.log(Math.max(n, 1)) / Math.log(N_ALL));
+  $("legend").innerHTML = `<i style="background:var(--them)"></i>their word<i style="background:var(--you)"></i>your word`;
+  $("chart").innerHTML = H.map((e, i) =>
+    `<div class="grp"><div class="bars"><div class="t" title="their word: ${fmt(e.them)}"><span>${fmt(e.them)}</span><i style="height:${h(e.them) * 0.8}%"></i></div>` +
+    `<div class="y" title="your word: ${fmt(e.you)}"><span>${fmt(e.you)}</span><i style="height:${h(e.you) * 0.8}%"></i></div></div>` +
+    (i === 0 ? `<b>START</b>` : `<b>${UP(e.word)}</b>${e.by === S.name ? "You" : esc(e.by)}`) + `</div>`).join("");
+  const km = keyMoment(H, S.name, S.opp);
+  $("moment").classList.toggle("hidden", !km);
+  $("moment").innerHTML = `<p class="cap" style="color:var(--err)">Key moment</p>${esc(km)}`;
 }
 
 function render() {
   if (S.phase !== "play") return;
+  $("info").innerHTML = `${gameOf()} · You vs <b>${esc(S.opp)}</b> · turn ${Math.min(S.turns.length + 1, S.maxG * 2)}`;
   drawGuesses();
-  meter("their word", S.cands[S.opp], "mthem", "bthem");
-  meter(`your word <b>${UP(S.mySecret)}</b>`, S.cands[S.name], "myou", "byou");
-  $("turnline").textContent = S.toMove === null ? "" : myTurn() ? "YOUR TURN" : `${UP(S.toMove)}'S TURN`;
-  $("typed").innerHTML = [0, 1, 2, 3, 4].map(i => i < S.buf.length ? tile(S.buf[i], "typed") : tile("", "")).join("");
-  drawClocks(); drawKeyboard();
+  meter(S.cands[S.opp], "nthem", "bthem");
+  meter(S.cands[S.name], "nyou", "byou");
+  $("guess").value = S.buf; $("guess").disabled = !myTurn(); $("guessbtn").disabled = !myTurn();
+  drawPreview(); drawClocks(); drawKeyboard();
 }
 
 function drawKeyboard() {
@@ -318,8 +463,20 @@ function key(k) {
   render();
 }
 
+function drawExposure() {
+  const w = $("secret").value.trim().toLowerCase(), el = $("expo");
+  if (w.length < 5) { el.innerHTML = ""; return; }
+  if (!ANSWER_SET.has(w)) { el.innerHTML = `<span class="muted">not an answer</span>`; return; }
+  el.innerHTML = EXPOSE_OPENERS.map(g => { const n = fitAfter(g, w);
+    return `${UP(g)} leaves <b class="${n <= 30 ? "low" : ""}">${n}</b>`; }).join(" · ");
+}
+$("secret").oninput = e => { e.target.value = e.target.value.replace(/[^a-z]/gi, ""); $("secreterr").textContent = ""; drawExposure(); };
+// typing in the guess box goes through the same path as the keyboard
+$("guess").oninput = e => { S.buf = e.target.value.toLowerCase().replace(/[^a-z]/g, "").slice(0, 5); $("msg").textContent = ""; render(); };
+$("guessform").onsubmit = e => { e.preventDefault(); key("Enter"); };
+
 document.addEventListener("keydown", e => {
-  if (S.phase !== "play" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (S.phase !== "play" || e.target === $("guess") || e.metaKey || e.ctrlKey || e.altKey) return;
   if (!/^([a-z]|Enter|Backspace|Escape)$/i.test(e.key)) return;   // leave F5, Tab, etc. alone
   key(e.key); e.preventDefault();
 });
@@ -333,14 +490,16 @@ $("secretform").onsubmit = e => {
   e.preventDefault();
   const w = $("secret").value.trim().toLowerCase();
   if (w.length !== 5) { $("secreterr").textContent = "need 5 letters"; return; }
+  $("secretbtn").disabled = true;
   ws.send(JSON.stringify({ type: "secret", word: w }));
 };
 $("palette").onclick = e => { document.body.classList.toggle("hc"); e.target.blur(); };
 setInterval(() => {
-  if (S.phase === "choose" && !$("secret").disabled) {
+  if (S.phase === "choose") {
+    const live = !$("secret").disabled;
     const s = Math.max(0, Math.ceil((S.secretEnd - Date.now()) / 1000));
-    $("countdown").textContent = `${s} s left`;
-  } else if (S.phase === "choose") $("countdown").textContent = "";
+    $("info").innerHTML = `${gameOf()}${live ? ` · <b>${s} s</b> left to choose` : ""}`;
+  }
   drawClocks();
 }, 200);
 </script>
