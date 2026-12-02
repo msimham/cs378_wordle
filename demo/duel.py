@@ -72,6 +72,12 @@ class Referee:
     def to_move(self) -> str:
         return self._ref.to_move if self._ref else self._duel.to_move
 
+    def smoke(self, player: str, t: float) -> None:
+        """R7 Smoke (only with the game's rules; the reference has no power-ups here)."""
+        if self._ref:
+            raise RuntimeError("Smoke needs game/duel.py")
+        self._duel.smoke(player, t)
+
     def guess(self, player: str, word: str, t: float) -> dict[str, int]:
         self.t = t
         if self._ref:
@@ -111,6 +117,7 @@ class Move:
     word: str
     patterns: dict[str, int]  # secret owner -> colors on that word
     left: dict[str, int]  # secret owner -> answers still possible after this guess
+    smoked: bool = False  # the colors on the guesser's own word were hidden from the other
 
 
 @dataclass
@@ -126,8 +133,9 @@ class GameLog:
 
 def play_game(secrets: dict[str, str], first: str, choose, *, bots=None,
               times=None) -> GameLog:
-    """Play one game. `choose(player, history)` returns that player's next word, where
-    history is that player's view: (word, colors on my word, colors on theirs).
+    """Play one game. `choose(player, history)` returns that player's next word, or
+    (word, smoke) to Smoke first. history is that player's view: (word, colors on my word as
+    the other player saw them, colors on theirs as shown; None if smoked).
     By default both players are bots and move n happens at t = n seconds."""
     ref = Referee(secrets, first, bots=tuple(secrets) if bots is None else tuple(bots))
     log = GameLog(dict(secrets), first, ref.source)
@@ -135,10 +143,16 @@ def play_game(secrets: dict[str, str], first: str, choose, *, bots=None,
     while not ref.done():
         p = ref.to_move
         o = next(q for q in secrets if q != p)
-        history = [(m.word, m.patterns[p], m.patterns[o]) for m in log.moves]
-        word = choose(p, history)
-        pats = ref.guess(p, word, next(times))
-        log.moves.append(Move(p, word, pats, {q: ref.public_candidates(q) for q in secrets}))
+        history = [(m.word, None if m.smoked and m.by == p else m.patterns[p],
+                    None if m.smoked and m.by == o else m.patterns[o]) for m in log.moves]
+        choice = choose(p, history)
+        word, smoke = choice if isinstance(choice, tuple) else (choice, False)
+        t = next(times)
+        if smoke:
+            ref.smoke(p, t)
+        pats = ref.guess(p, word, t)
+        log.moves.append(Move(p, word, pats, {q: ref.public_candidates(q) for q in secrets},
+                              smoked=smoke))
     log.winner, log.reason = ref.outcome()
     log.score = ref.score()
     return log
@@ -165,7 +179,8 @@ def print_game(log: GameLog, title: str) -> None:
     print(f"  {'turn':<5}{'who':<9}{head_a:<22}{head_b:<22}left: {a} / {b}")
     for i, m in enumerate(log.moves, 1):
         print(f"  {i:<5}{m.by:<9}{row(m.word, m.patterns[a]):<20}  "
-              f"{row(m.word, m.patterns[b]):<20}  {m.left[a]:>5} / {m.left[b]}")
+              f"{row(m.word, m.patterns[b]):<20}  {m.left[a]:>5} / {m.left[b]}"
+              + (f"   smoked: {m.by}'s colors hidden from the other" if m.smoked else ""))
     if log.winner is None:
         print(f"\n  Result: a draw ({REASON_TEXT[log.reason]}).")
     else:
@@ -182,20 +197,33 @@ def run_example() -> GameLog:
                      bots=(), times=EXAMPLE["times"])
 
 
-def run_match(style_a: str, style_b: str, games: int = 2, seed: int = 0) -> list[GameLog]:
-    """Two bots play `games` games; who moves first alternates. Same seed, same match."""
-    words, table = words_and_table()
+def run_match(style_a: str, style_b: str, games: int = 2, seed: int = 0,
+              power_ups: bool = True) -> list[GameLog]:
+    """Two bots play `games` games; who moves first alternates. Same seed, same match.
+    With power_ups, a careful bot may Smoke once per game (DuelBot.next_action)."""
     name_a, name_b = (style_a, style_b) if style_a != style_b else (f"{style_a}-1",
                                                                      f"{style_b}-2")
-    bots = {name_a: make_bot(BotSpec(kind="duel", leak_weight=STYLES[style_a]), words, table),
-            name_b: make_bot(BotSpec(kind="duel", leak_weight=STYLES[style_b]), words, table)}
+    # The bot people play (DECISIONS.md D7): a person's vocabulary, not the answer list.
+    def spec(style):
+        return BotSpec(kind="duel", leak_weight=STYLES[style], vocab="scowl60", pool="vocab")
+
+    bots = {name_a: make_bot(spec(style_a)), name_b: make_bot(spec(style_b))}
     logs = []
     for g in range(games):
         secrets = {name_a: bots[name_a].choose_secret(seed * 1000 + 2 * g),
                    name_b: bots[name_b].choose_secret(seed * 1000 + 2 * g + 1)}
         first = name_a if g % 2 == 0 else name_b
-        logs.append(play_game(secrets, first,
-                              lambda p, h: bots[p].next_move(secrets[p], h)))
+        used: set[str] = set()
+
+        def choose(p, h, secrets=secrets, used=used):
+            if not power_ups:
+                return bots[p].next_move(secrets[p], h)
+            word, smoke = bots[p].next_action(secrets[p], h, p not in used)
+            if smoke:
+                used.add(p)
+            return word, smoke
+
+        logs.append(play_game(secrets, first, choose))
     return logs
 
 
