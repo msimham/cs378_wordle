@@ -89,12 +89,20 @@ just a very bad guess.) If the two secrets are the same word, guessing it wins.
 **R6. Limits.**
 - **Guesses:** each player has 7. Probe and Swap use a turn but not a guess.
 - **Chess clock:** each player has 120 s. Only the mover's clock runs. A player whose clock
-  runs out loses the game ("flag").
+  runs out loses the game ("flag"). A clock at exactly 0 has run out: a guess that arrives
+  when the mover has used all of their time, or more, is too late and the mover loses.
 - **Defend win:** when both players have used 7 guesses and nobody has solved, compare the
   *public candidates* (R8) of each secret. More is better. Equal is a draw.
 - **Bot clock:** a player that joined with `"bot": true` is charged a fixed
-  `bot_move_seconds` (default 20) per move, whatever it really took. Its speed can never
-  win it a game. This keeps the reasoning of DECISIONS.md D3.
+  `bot_move_seconds` (default 15) per move, whatever it really took. Its speed can never
+  win it a game. This keeps the reasoning of DECISIONS.md D3. With the defaults the bot
+  uses 7 × 15 = 105 s of its 120 s, so it can always play all 7 guesses. (The earlier
+  default of 20 s ran out after 6 guesses, so a bot could never reach the defend path.)
+  With other settings, the same rule as for people applies: if the charge for a guess is
+  at least the time the bot has left, its time ran out first, the guess doesn't count, and
+  the bot loses on time.
+- **Leaving:** a player who disconnects mid-game loses ("forfeit"). It scores like a flag
+  (R9), with the leaver's clock counted at the moment they left.
 
 **R7. Power-ups** (phase 2; §I.8).
 - **Smoke** (once per game). Your *next* guess's pattern on *your own* word is hidden from
@@ -116,7 +124,7 @@ are private to the prober.
 
 | part | rule | example (you, above) |
 |---|---|---|
-| Win | +10 to the winner (attack, defend or flag) | +10 |
+| Win | +10 to the winner (attack, defend, flag or forfeit) | +10 |
 | Speed | winner only: +2 per unused guess | 3 of 7 used → +8 |
 | Clock | both: +1 per full 15 s left | 1:12 → +4 |
 | Cover | both: `floor(log2(public candidates of your secret))` at game end | 1 → 0 |
@@ -163,7 +171,7 @@ class Outcome:
 class Duel:
     def __init__(self, secrets: dict[str, str], first: str, *, max_guesses: int = 7,
                  clock_seconds: float = 120, bots: Iterable[str] = (),
-                 bot_move_seconds: float = 20): ...
+                 bot_move_seconds: float = 15): ...
     to_move: str                          # read-only
     turns: list[Turn]                     # read-only copy
     def guess(self, player_id: str, word: str, t: float) -> GuessResult: ...
@@ -224,7 +232,8 @@ Server to client:
   A smoked pattern is `null` for the opponent, and present in the smoker's own copy.
 - `probe_result` goes to the prober only.
 - The secret-choice phase has its own short timer. A player who doesn't choose gets
-  `rules.pick_secret(seed)`.
+  `rules.pick_secret(seed)`, and is told which word with a `secret_set` message, the same as
+  a player who chose. (Without it, that player, or the bot, wouldn't know their own word.)
 
 **The two modes.** A duel always has exactly two seats.
 - **`--opponent friend`:** the server waits for two human joins. The host opens
@@ -235,10 +244,14 @@ Server to client:
   bot. The bot joins with `"bot": true` like any player, so the server can't tell it apart
   except for the clock charge (R6).
   `--bot-style plain|careful` picks λ: plain is 0, careful is D5's value (§I.4.3).
+  The server starts the bot when the human's `join` arrives, by calling
+  `start_bot(url, name="bot", style=bot_style, seed=seed)` as a task, where `url` is
+  `ws://localhost:<port>` for the port the human connected to. So it works whether the
+  server opened the port itself or a test served `DuelServer.handler` on a free port.
 - A third join is refused with `error: "duel full"`. Bot-vs-bot games happen only in the
   tournament (§I.4.3), on the pure core, without a server.
 
-Command: `python -m game.duel_server --seed S --opponent friend|bot [--bot-style plain|careful] [--games 4] [--max-guesses 7] [--clock 120] [--bot-move-seconds 20] [--host 0.0.0.0] [--port 8765]`.
+Command: `python -m game.duel_server --seed S --opponent friend|bot [--bot-style plain|careful] [--games 4] [--max-guesses 7] [--clock 120] [--bot-move-seconds 15] [--host 0.0.0.0] [--port 8765]`.
 
 ### I.3.3 Clients
 
@@ -292,6 +305,9 @@ class DuelPlayer(Protocol):
 - **Secret choice (phase 1):** a seeded pick from the answers. Phase 3 may choose the
   answer with the highest average public candidates after the bot's own likely first
   guesses.
+- **No repeated guesses.** A word already played shows nothing new on either secret, so
+  its score is exactly 0. When λ > 0, every useful guess can score below 0, and the bot
+  would repeat an old word to stall. The bot never picks a word already in the history.
 - Stateless, like `GreedyBot`. The memo key is `(my_secret, history)`.
 
 ### I.4.2 `bot/duel_client.py` (new)
@@ -308,14 +324,20 @@ This decides whether Double Edge is more than "Wordle where your opponent picks 
   (default 200 pairs). Each pair is played twice, with first move swapped, through the
   real `Duel` core. Every λ in {0, 0.25, 0.5, 1, 2} plays every other λ.
 - **Output:** `results/duel_tournament.json` with win, draw and loss counts and the reasons
-  (solved, defended, flag), plus the average game length.
+  (solved, defended, flag, forfeit, draw), plus the average game length.
 - **Decision rule, written before running:**
-  - If no λ > 0 beats λ = 0 by more than the 95% interval of the win rate, the defend term
-    is cosmetic. Report that honestly and reconsider the design.
+  - Each λ's result against λ = 0 is its *points rate*: (wins + ½ · draws) / games.
+  - Its 95% interval is the normal one, rate ± 1.96 · √(rate · (1 − rate) / games).
+  - If no λ > 0 has an interval entirely above 0.5 against λ = 0, the defend term is
+    cosmetic. Report that honestly and reconsider the design.
   - Otherwise the best λ becomes the default.
 - Also report how often games end by attack, defend and draw. The design question in
   §I.10 depends on it.
 - Determinism: same seed, same JSON. It is checked by `bench.verify` like the other runs.
+- Size: 10 pairings × 200 pairs × 2 orders = 4,000 games, about 40,000 moves. Measured
+  phase-1 move times are p50 13 ms and p95 95 ms for λ = 1 (memo off), so expect roughly
+  10–20 minutes on one core. Keep the memo on (openings repeat) and offer `--workers`, as
+  `bench` does.
 
 ## I.5 Independent checks (owner: B)
 

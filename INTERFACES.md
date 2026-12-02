@@ -164,7 +164,7 @@ class Outcome:
 class Duel:
     def __init__(self, secrets: dict[str, str], first: str, *, max_guesses: int = 7,
                  clock_seconds: float = 120, bots: Iterable[str] = (),
-                 bot_move_seconds: float = 20): ...
+                 bot_move_seconds: float = 15): ...
     to_move: str                                      # read-only
     turns: list[Turn]                                 # read-only copy, legal guesses only
     def guess(self, player_id: str, word: str, t: float) -> DuelGuessResult: ...
@@ -180,10 +180,18 @@ class Duel:
 - A rejected word doesn't count, doesn't end the turn, and doesn't stop the clock.
 - The mover's clock runs from the end of the previous legal guess (or from `t = 0`).
 - A player in `bots` is charged exactly `bot_move_seconds` per legal guess, whatever `t` says.
+- **Running out of time ("flag"):** a guess is too late when the time it uses (for a person,
+  `t` minus the start of their turn; for a bot, `bot_move_seconds`) is at least the time they
+  have left. Exactly 0 left counts as run out. The guess doesn't count: `guess` raises
+  `DuelError("game over")`, the mover loses with reason `"flag"`, and their clock shows 0.
+  `done(t)` is also True once a person's clock has run out, even with no guess. A bot's
+  clock doesn't run in real time, so a bot runs out only when it sends a guess.
+- `drop(player_id, t)`: the other player wins with reason `"forfeit"`. If it was a person's
+  turn, their clock is charged up to `t`. A bot is charged only per guess.
 - `public_candidates(owner)` = how many of `rules.ANSWERS` give the shown pattern for every
   guess in `turns`. It uses `game.rules` only, never `bot/`.
 - Score (design R9):
-  - `win`: 10 to the winner.
+  - `win`: 10 to the winner (solved, defended, flag or forfeit).
   - `speed`: winner only, 2 × unused guesses.
   - `clock`: both players, `floor(seconds_left / 15)`.
   - `cover`: both players, `floor(log2(public_candidates(own secret)))` at the end.
@@ -213,8 +221,11 @@ msg["patterns"][my_name], msg["patterns"][their_name])`.
 async def run_duel_bot(url: str, *, name: str = "bot", style: str = "careful", seed: int = 0) -> None
 ```
 
-`game/duel_server.py` calls it as a task once its port is open. Until it exists, the server
-tests pass in a fake with the same signature.
+`game/duel_server.py` calls it as a task when the human's `join` arrives:
+`start_bot(url, name="bot", style=bot_style, seed=seed)`, where `url` is
+`ws://localhost:<port>` for the port the human connected to. So it also works when a test
+serves `DuelServer.handler` with `websockets.serve(..., "localhost", 0)`. Until the client
+exists, the server tests pass in a fake with the same signature.
 
 ## 6. Duel websocket messages (`game/duel_server.py`, owner A)
 
@@ -247,14 +258,15 @@ Server to client:
 | `{"type": "error", "reason": "duel full"}` | the joiner | a third join, also `"expected join"` and `"name taken"`; then the server closes it |
 
 - A player who sends no `secret` before `seconds_left` runs out gets
-  `rules.pick_secret(seed)`.
+  `rules.pick_secret(seed)`, and the server sends them `secret_set` with that word.
 - **Leak rule:** a player's own secret appears only in `secret_set`. The opponent's secret
   appears only in `game_over`. Nothing else ever carries a secret.
 
-**Command:** `python -m game.duel_server --seed S --opponent friend|bot [--bot-style plain|careful] [--games 4] [--max-guesses 7] [--clock 120] [--bot-move-seconds 20] [--host 0.0.0.0] [--port 8765]`.
+**Command:** `python -m game.duel_server --seed S --opponent friend|bot [--bot-style plain|careful] [--games 4] [--max-guesses 7] [--clock 120] [--bot-move-seconds 15] [--host 0.0.0.0] [--port 8765]`.
 The same port serves the page at `/duel`. `DuelServer(seed, opponent="friend",
-bot_style="careful", games=4, max_guesses=7, clock_seconds=120, bot_move_seconds=20,
+bot_style="careful", games=4, max_guesses=7, clock_seconds=120, bot_move_seconds=15,
 clock=time.monotonic, start_bot=None)`; pass everything after `seed` by keyword.
+`DuelServer.handler(ws)` is the websocket handler, as in `RaceServer`.
 
 ## 7. The example game: `tests/fixtures/duel_example.jsonl`
 
