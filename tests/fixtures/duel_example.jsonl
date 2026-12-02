@@ -1,0 +1,43 @@
+{"dir": "in", "who": "alice", "t": null, "msg": {"type": "join", "name": "alice", "bot": false}}
+{"dir": "out", "who": "alice", "t": null, "msg": {"type": "joined", "player_id": "p1", "max_guesses": 7, "clock_seconds": 120.0, "games": 1, "opponent": "friend"}}
+{"dir": "in", "who": "bob", "t": null, "msg": {"type": "join", "name": "bob", "bot": false}}
+{"dir": "out", "who": "bob", "t": null, "msg": {"type": "joined", "player_id": "p2", "max_guesses": 7, "clock_seconds": 120.0, "games": 1, "opponent": "friend"}}
+{"dir": "out", "who": "alice", "t": null, "msg": {"type": "choose_secret", "game": 1, "seconds_left": 40}}
+{"dir": "out", "who": "bob", "t": null, "msg": {"type": "choose_secret", "game": 1, "seconds_left": 40}}
+{"dir": "in", "who": "alice", "t": null, "msg": {"type": "secret", "word": "crane"}}
+{"dir": "out", "who": "alice", "t": null, "msg": {"type": "secret_set", "word": "crane"}}
+{"dir": "in", "who": "bob", "t": null, "msg": {"type": "secret", "word": "whelp"}}
+{"dir": "out", "who": "bob", "t": null, "msg": {"type": "secret_set", "word": "whelp"}}
+{"dir": "out", "who": "alice", "t": 0.0, "msg": {"type": "start", "game": 1, "players": ["alice", "bob"], "first": "alice"}}
+{"dir": "out", "who": "bob", "t": 0.0, "msg": {"type": "start", "game": 1, "players": ["alice", "bob"], "first": "alice"}}
+{"dir": "out", "who": "alice", "t": 0.0, "msg": {"type": "turn", "to_move": "alice", "clocks": {"alice": 120.0, "bob": 120.0}}}
+{"dir": "out", "who": "bob", "t": 0.0, "msg": {"type": "turn", "to_move": "alice", "clocks": {"alice": 120.0, "bob": 120.0}}}
+{"dir": "in", "who": "alice", "t": 6.0, "msg": {"type": "guess", "word": "xxxxx"}}
+{"dir": "out", "who": "alice", "t": 6.0, "msg": {"type": "invalid", "reason": "not in word list"}}
+{"dir": "in", "who": "alice", "t": 10.0, "msg": {"type": "guess", "word": "moist"}}
+{"dir": "out", "who": "alice", "t": 10.0, "msg": {"type": "guessed", "by": "alice", "word": "moist", "patterns": {"alice": 0, "bob": 0}, "smoked": false, "public_candidates": {"alice": 448, "bob": 448}}}
+{"dir": "out", "who": "bob", "t": 10.0, "msg": {"type": "guessed", "by": "alice", "word": "moist", "patterns": {"alice": 0, "bob": 0}, "smoked": false, "public_candidates": {"alice": 448, "bob": 448}}}
+{"dir": "out", "who": "alice", "t": 10.0, "msg": {"type": "turn", "to_move": "bob", "clocks": {"alice": 110.0, "bob": 120.0}}}
+{"dir": "out", "who": "bob", "t": 10.0, "msg": {"type": "turn", "to_move": "bob", "clocks": {"alice": 110.0, "bob": 120.0}}}
+{"dir": "in", "who": "bob", "t": 25.0, "msg": {"type": "guess", "word": "slate"}}
+{"dir": "out", "who": "alice", "t": 25.0, "msg": {"type": "guessed", "by": "bob", "word": "slate", "patterns": {"alice": 20, "bob": 28}, "smoked": false, "public_candidates": {"alice": 24, "bob": 28}}}
+{"dir": "out", "who": "bob", "t": 25.0, "msg": {"type": "guessed", "by": "bob", "word": "slate", "patterns": {"alice": 20, "bob": 28}, "smoked": false, "public_candidates": {"alice": 24, "bob": 28}}}
+{"dir": "out", "who": "alice", "t": 25.0, "msg": {"type": "turn", "to_move": "alice", "clocks": {"alice": 110.0, "bob": 105.0}}}
+{"dir": "out", "who": "bob", "t": 25.0, "msg": {"type": "turn", "to_move": "alice", "clocks": {"alice": 110.0, "bob": 105.0}}}
+{"dir": "in", "who": "alice", "t": 40.0, "msg": {"type": "guess", "word": "dough"}}
+{"dir": "out", "who": "alice", "t": 40.0, "msg": {"type": "guessed", "by": "alice", "word": "dough", "patterns": {"alice": 0, "bob": 1}, "smoked": false, "public_candidates": {"alice": 11, "bob": 2}}}
+{"dir": "out", "who": "bob", "t": 40.0, "msg": {"type": "guessed", "by": "alice", "word": "dough", "patterns": {"alice": 0, "bob": 1}, "smoked": false, "public_candidates": {"alice": 11, "bob": 2}}}
+{"dir": "out", "who": "alice", "t": 40.0, "msg": {"type": "turn", "to_move": "bob", "clocks": {"alice": 95.0, "bob": 105.0}}}
+{"dir": "out", "who": "bob", "t": 40.0, "msg": {"type": "turn", "to_move": "bob", "clocks": {"alice": 95.0, "bob": 105.0}}}
+{"dir": "in", "who": "bob", "t": 60.0, "msg": {"type": "guess", "word": "pinch"}}
+{"dir": "out", "who": "alice", "t": 60.0, "msg": {"type": "guessed", "by": "bob", "word": "pinch", "patterns": {"alice": 12, "bob": 82}, "smoked": false, "public_candidates": {"alice": 1, "bob": 1}}}
+{"dir": "out", "who": "bob", "t": 60.0, "msg": {"type": "guessed", "by": "bob", "word": "pinch", "patterns": {"alice": 12, "bob": 82}, "smoked": false, "public_candidates": {"alice": 1, "bob": 1}}}
+{"dir": "out", "who": "alice", "t": 60.0, "msg": {"type": "turn", "to_move": "alice", "clocks": {"alice": 95.0, "bob": 85.0}}}
+{"dir": "out", "who": "bob", "t": 60.0, "msg": {"type": "turn", "to_move": "alice", "clocks": {"alice": 95.0, "bob": 85.0}}}
+{"dir": "in", "who": "alice", "t": 72.0, "msg": {"type": "guess", "word": "whelp"}}
+{"dir": "out", "who": "alice", "t": 72.0, "msg": {"type": "guessed", "by": "alice", "word": "whelp", "patterns": {"alice": 9, "bob": 242}, "smoked": false, "public_candidates": {"alice": 1, "bob": 1}}}
+{"dir": "out", "who": "bob", "t": 72.0, "msg": {"type": "guessed", "by": "alice", "word": "whelp", "patterns": {"alice": 9, "bob": 242}, "smoked": false, "public_candidates": {"alice": 1, "bob": 1}}}
+{"dir": "out", "who": "alice", "t": 72.0, "msg": {"type": "game_over", "game": 1, "secrets": {"alice": "crane", "bob": "whelp"}, "outcome": {"winner": "alice", "reason": "solved"}, "score": {"alice": {"win": 10, "speed": 8, "clock": 5, "cover": 0, "total": 23}, "bob": {"win": 0, "speed": 0, "clock": 5, "cover": 0, "total": 5}}}}
+{"dir": "out", "who": "bob", "t": 72.0, "msg": {"type": "game_over", "game": 1, "secrets": {"alice": "crane", "bob": "whelp"}, "outcome": {"winner": "alice", "reason": "solved"}, "score": {"alice": {"win": 10, "speed": 8, "clock": 5, "cover": 0, "total": 23}, "bob": {"win": 0, "speed": 0, "clock": 5, "cover": 0, "total": 5}}}}
+{"dir": "out", "who": "alice", "t": 72.0, "msg": {"type": "results", "match": {"alice": 23, "bob": 5}}}
+{"dir": "out", "who": "bob", "t": 72.0, "msg": {"type": "results", "match": {"alice": 23, "bob": 5}}}

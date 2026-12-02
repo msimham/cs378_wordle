@@ -156,6 +156,18 @@ guesses is not measured.
 
 ---
 
+## D5. Leak weight λ (owner: B, graded) — TBD
+
+Double Edge (docs/double_edge_design.md §I.4.3). Filled in by Mahitha in phase 3.
+
+---
+
+## D6. Defend rule and the 7-guess limit (owner: A) — TBD
+
+Double Edge (docs/double_edge_design.md §I.8). Filled in by Tony in phase 3.
+
+---
+
 ## Smaller decisions (one line each; rationale in the design doc)
 
 - **The pattern table is built by the bot side (B)**, not A as the proposal listed. Only the

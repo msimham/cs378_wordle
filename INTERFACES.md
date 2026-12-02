@@ -122,3 +122,156 @@ Server command: `python -m game.server --players N --seed S [--hard] [--rule few
 Feedback location (`feedback=`): "server" (default) sends `pattern` in each `feedback` reply. "client" adds `"secret"` to `start`, adds `"feedback": "client"` to `joined`, and drops `pattern` from `feedback` replies so each client computes it with `rules.feedback`; the server still validates and ranks. Client mode breaks the leak rule by design and exists only for the comparison.
 
 Leak rule: the secret appears only in `results`, sent after `Race.done()`. `progress` shows opponents' guess counts, never their letters or patterns (patterns would leak information about the shared word).
+
+---
+
+# Double Edge (second game mode)
+
+Agreed at the Double Edge kickoff. The design and rules are in `docs/double_edge_design.md`
+(Part I). **This section is the contract both halves build against.** Where it is more
+specific than the design doc, this section wins. Change it only in a commit to `main` that
+both partners have seen.
+
+Two players hunt each other's secret word. Each guess is scored on both secrets, and both
+players see both patterns.
+
+## 4. Pure core (`game/duel.py`, owner A)
+
+No networking. Tests drive it with fake clocks, like `Race`.
+
+```python
+class DuelError(Exception): ...   # unknown player, not your turn, game over
+
+@dataclass(frozen=True)
+class DuelGuessResult:
+    legal: bool
+    patterns: dict[str, int] | None   # secret owner's player_id -> pattern; None when not legal
+    guesses_used: int                 # this player's counted guesses (unchanged by a rejected word)
+    solved: bool                      # all green on the opponent's secret
+    reason: str | None = None         # why the word was rejected
+
+@dataclass(frozen=True)
+class Turn:
+    player_id: str
+    word: str
+    patterns: dict[str, int]          # secret owner -> pattern (phase 2 adds smoked: None for the opponent)
+
+@dataclass(frozen=True)
+class Outcome:
+    winner: str | None                # None = draw
+    reason: str                       # "solved" | "defended" | "flag" | "forfeit" | "draw"
+
+class Duel:
+    def __init__(self, secrets: dict[str, str], first: str, *, max_guesses: int = 7,
+                 clock_seconds: float = 120, bots: Iterable[str] = (),
+                 bot_move_seconds: float = 20): ...
+    to_move: str                                      # read-only
+    turns: list[Turn]                                 # read-only copy, legal guesses only
+    def guess(self, player_id: str, word: str, t: float) -> DuelGuessResult: ...
+    def drop(self, player_id: str, t: float) -> None: ...      # the other player wins, "forfeit"
+    def clocks(self, t: float) -> dict[str, float]: ...        # seconds left per player
+    def public_candidates(self, owner: str) -> int: ...       # design R8
+    def done(self, t: float) -> bool: ...                       # also True once a clock runs out
+    def outcome(self, t: float) -> Outcome | None: ...         # None until done
+    def score(self, t: float) -> dict[str, dict[str, int]]: ...  # {"win","speed","clock","cover","total"} per player
+```
+
+- `t` is seconds since the game's `start`, measured by the server clock.
+- A rejected word doesn't count, doesn't end the turn, and doesn't stop the clock.
+- The mover's clock runs from the end of the previous legal guess (or from `t = 0`).
+- A player in `bots` is charged exactly `bot_move_seconds` per legal guess, whatever `t` says.
+- `public_candidates(owner)` = how many of `rules.ANSWERS` give the shown pattern for every
+  guess in `turns`. It uses `game.rules` only, never `bot/`.
+- Score (design R9):
+  - `win`: 10 to the winner.
+  - `speed`: winner only, 2 × unused guesses.
+  - `clock`: both players, `floor(seconds_left / 15)`.
+  - `cover`: both players, `floor(log2(public_candidates(own secret)))` at the end.
+  - A draw gives no `win` or `speed`.
+- `Match(players: list[str], games: int = 4)` creates each `Duel`, with first move
+  alternating (game 1: `players[0]`), and adds up `score`.
+
+## 5. Bot interface (`bot/duel.py`, owner B)
+
+```python
+DuelHistory = Sequence[tuple[str, int | None, int | None]]
+# one entry per legal guess, oldest first: (word, pattern on MY secret, pattern on THEIR secret)
+# None only when the pattern was hidden (phase 2 Smoke)
+
+class DuelPlayer(Protocol):
+    def choose_secret(self, seed: int) -> str: ...
+    def next_move(self, my_secret: str, history: DuelHistory) -> str: ...   # a guess word
+```
+
+The bot client builds `DuelHistory` from `guessed` messages: `(msg["word"],
+msg["patterns"][my_name], msg["patterns"][their_name])`.
+
+**Starting the bot from the server** (bot mode):
+
+```python
+# bot/duel_client.py
+async def run_duel_bot(url: str, *, name: str = "bot", style: str = "careful", seed: int = 0) -> None
+```
+
+`game/duel_server.py` calls it as a task once its port is open. Until it exists, the server
+tests pass in a fake with the same signature.
+
+## 6. Duel websocket messages (`game/duel_server.py`, owner A)
+
+JSON, one object per message. Player names key the `patterns`, `clocks`,
+`public_candidates`, `secrets` and `score` maps. A server message sent to "both" goes to
+each player in join order.
+
+Client to server:
+
+```json
+{"type": "join",   "name": "alice", "bot": false}
+{"type": "secret", "word": "crane"}
+{"type": "guess",  "word": "moist"}
+```
+
+Server to client:
+
+| message | to | when |
+|---|---|---|
+| `{"type": "joined", "player_id": "p1", "max_guesses": 7, "clock_seconds": 120, "games": 1, "opponent": "friend"}` | the joiner | after a valid join. `opponent` is `"friend"` or `"bot"`. |
+| `{"type": "choose_secret", "game": 1, "seconds_left": 40}` | both | when both seats are filled, and before each later game |
+| `{"type": "secret_set", "word": "crane"}` | the chooser only | after a valid `secret` (an answer from the 2,315) |
+| `{"type": "start", "game": 1, "players": ["alice", "bob"], "first": "alice"}` | both | when both secrets are set; `t = 0` |
+| `{"type": "turn", "to_move": "alice", "clocks": {"alice": 120.0, "bob": 120.0}}` | both | after `start` and after every legal guess that doesn't end the game |
+| `{"type": "guessed", "by": "alice", "word": "moist", "patterns": {"alice": 0, "bob": 0}, "smoked": false, "public_candidates": {"alice": 448, "bob": 448}}` | both | after a legal guess |
+| `{"type": "invalid", "reason": "not in word list"}` | the sender only | a rejected `secret` or `guess`. Rejected guesses use `rules.check_guess` reasons; also `"not your turn"`, `"not an answer"`, `"game over"`. |
+| `{"type": "game_over", "game": 1, "secrets": {...}, "outcome": {"winner": "alice", "reason": "solved"}, "score": {...}}` | both | when the game ends |
+| `{"type": "results", "match": {"alice": 23, "bob": 5}}` | both | after the last game; then the server closes both connections |
+| `{"type": "left", "name": "bob"}` | the other | a mid-game disconnect (a forfeit) |
+| `{"type": "error", "reason": "duel full"}` | the joiner | a third join, also `"expected join"` and `"name taken"`; then the server closes it |
+
+- A player who sends no `secret` before `seconds_left` runs out gets
+  `rules.pick_secret(seed)`.
+- **Leak rule:** a player's own secret appears only in `secret_set`. The opponent's secret
+  appears only in `game_over`. Nothing else ever carries a secret.
+
+**Command:** `python -m game.duel_server --seed S --opponent friend|bot [--bot-style plain|careful] [--games 4] [--max-guesses 7] [--clock 120] [--bot-move-seconds 20] [--host 0.0.0.0] [--port 8765]`.
+The same port serves the page at `/duel`. `DuelServer(seed, opponent="friend",
+bot_style="careful", games=4, max_guesses=7, clock_seconds=120, bot_move_seconds=20,
+clock=time.monotonic, start_bot=None)`; pass everything after `seed` by keyword.
+
+## 7. The example game: `tests/fixtures/duel_example.jsonl`
+
+The design's worked example, as the exact message sequence. It is generated with
+`game.rules.feedback` and the rules above.
+- alice hides CRANE and moves first, bob hides WHELP, one game.
+- Moves at server times: alice `xxxxx` (rejected) at 6 s, MOIST at 10, bob SLATE at 25,
+  alice DOUGH at 40, bob PINCH at 60, alice WHELP at 72. alice wins 23 to 5.
+
+One line per message: `{"dir": "in"|"out", "who": name, "t": seconds or null, "msg": {...}}`.
+- `in` is client to server. `out` is server to that client.
+- `t` is the server clock relative to `start` (`null` before `start`).
+
+**Both halves test against it:**
+- **A:** `tests/test_duel_server.py` replays the `in` lines through the real server with a
+  fake clock, and asserts that the `out` lines match exactly, in order per player.
+- **B:** `tests/test_duel_bot.py` feeds bob's `out` lines to the bot client through a fake
+  websocket, and asserts the `DuelHistory` it builds.
+
+The fixture is part of this contract: change it only together with this section.
