@@ -11,6 +11,8 @@ guesses wins. Equal guesses is a draw.
 - Debugging story (symptom, cause, fix, check): [DEBUGGING.md](DEBUGGING.md)
 - Starting point, who built what, and agent use: [Starting point and credit](#starting-point-and-credit)
 - Demo: see [Demo](#demo) below, or `python -m demo.showcase` to watch all three in the browser
+- Second game mode, in progress: [Double Edge](#double-edge-second-game-mode). The design is in
+  [docs/double_edge_design.md](docs/double_edge_design.md).
 
 ## Setup and the one command
 
@@ -220,6 +222,43 @@ be on the same network.
 
 To play solo without a server, run `python -m game.tui`.
 
+## Double Edge (second game mode)
+
+**Status: in progress (phase 1).** The bot side is merged. The game side (`game/duel.py`,
+`game/duel_server.py` and the page `demo/web/duel.html`, Tony) is still being built.
+
+**The game.** Two players each pick a secret word and try to guess the other's. There is
+one shared list of guesses, and players take turns adding to it. Every guess is colored on
+**both** secret words, and both players see both sets of colors. So a guess that tells you
+a lot about your opponent's word can also give a lot away about yours. You win by guessing
+the other word first. If both players use all 7 guesses, the player whose own word still
+has more possible answers wins. Each player has a 120-second chess clock.
+
+**The bot** (`bot/duel.py`) scores every word two ways: how much it would reveal about the
+opponent's word, and exactly how much it would give away about its own word. It comes in
+two styles. **Plain** ignores what it gives away and plays like the race bot. **Careful**
+avoids giving its own word away. How careful it should be is decision D5, measured by a
+tournament in phase 3.
+
+```bash
+python -m demo.duel --example     # the worked example from the design: CRANE vs WHELP
+python -m demo.duel --scripted    # the plain bot plays the careful bot, 2 games
+python -m demo.duel               # you play the bot in the browser (needs the duel server)
+```
+
+`--scripted` and `--example` work now. Until `game/duel.py` is merged they use the bot
+side's own copy of the rules (`checks/ref_duel.py`), and they say so. The browser game needs
+Tony's duel server; until it is merged, `python -m demo.duel` says so and exits. Options:
+`--style plain|careful` (the bot you play), `--styles A B` (the two bots in `--scripted`),
+`--games N`, `--seed S`, `--host 0.0.0.0` (others on your network can join), `--port P`.
+
+**Checks.** `python -m checks duel` plays hundreds of random games through the game's rules
+and through the bot side's independent copy, and fails on any difference in the winner,
+the reason, the score or the counts of possible answers. It is in `./check.sh`, and it is
+skipped, with a message, until `game/duel.py` is merged. Tests: `tests/test_duel_bot.py`,
+`tests/test_duel_integration.py` (skipped until the server is merged),
+`tests/test_demo_duel.py`, and the duel tests in `tests/test_checks.py`.
+
 ## Other commands
 
 | Command | What it does |
@@ -228,6 +267,8 @@ To play solo without a server, run `python -m game.tui`.
 | `python -m bench [--pool all\|candidates] [--bot random --seed N]` | plays all 2,315 answers and writes `results/*.json` |
 | `python -m bench.summary` | prints the evidence table |
 | `python -m checks allpairs selby ranker` | runs the bot side's checks on the game's code |
+| `python -m checks duel` | Double Edge: the game's rules against the bot side's copy (skipped until `game/duel.py` is merged) |
+| `python -m bot.duel_client --server ws://localhost:8765 [--style plain\|careful]` | the Double Edge bot joins a duel like any player |
 | `python -m game.compare_rules [--live 25]` | races the bot against a perfect and a random player under both winner rules (DECISIONS.md D3) |
 | `python -m checks mutation` | runs the validation-method study (about 1 min) |
 | `pytest` / `pytest -m slow` | runs all fast tests (about 12 s) / the full-benchmark regression tests |
