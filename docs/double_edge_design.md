@@ -415,6 +415,14 @@ This decides whether Double Edge is more than "Wordle where your opponent picks 
   it happens.
 - **Should the bot pick hard secrets?** It's off by default, so playing the bot stays fair
   for beginners.
+- **Phase 2: Swap can make a Probe answer false.** Swap only checks the shown patterns, so
+  after an opponent probes E and hears "present", you can swap to a word without E. R7
+  promises "nothing the opponent has learned becomes false". Decide before phase 2: make
+  Swap also respect the opponent's probe answers, or weaken that sentence.
+- **Phase 2: the leak invariant (§I.2) must exempt `probe_result`.** A probe answer
+  depends on the opponent's secret beyond the public patterns, by design. As written, the
+  invariant test would fail once Probe exists. It only goes to the prober, so the fix is
+  to state that exception.
 
 ## I.11 Who builds what
 
