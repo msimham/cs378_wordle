@@ -30,18 +30,21 @@
           border-radius: 4px; padding: 10px; font: inherit; }
   .layout { display: flex; gap: 24px; flex-wrap: wrap; justify-content: center; }
   .cap { font-size: 12px; letter-spacing: 1px; color: var(--muted); margin: 0 0 8px; font-weight: 700; }
-  .cap span { font-weight: 400; letter-spacing: 0; }
   .board { display: flex; flex-direction: column; gap: 5px; }
   .row { display: flex; gap: 5px; align-items: center; }
+  .grow { display: flex; gap: 10px; align-items: center; border-left: 3px solid var(--border2); padding-left: 6px; }
+  .grow.mine { border-left-color: var(--ok); }
+  .grow.theirs { border-left-color: var(--err); border-left-style: dashed; }  /* dashed: not color alone */
+  .grow .tiles { display: flex; gap: 5px; }
+  .strip { display: flex; gap: 2px; }
+  .strip i { width: 14px; height: 14px; border-radius: 2px; }
+  .ghdr { font-size: 11px; color: var(--muted); text-align: right; margin: 0 0 4px; }
   .tile { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
           font-size: 22px; font-weight: 700; text-transform: uppercase; border: 2px solid var(--empty); }
   .tile.typed { border-color: var(--muted); }
   .tile.s0, .tile.s1, .tile.s2 { border: 0; }
   .s0 { background: var(--gray); } .s1 { background: var(--yellow); color: var(--ytext); }
   .s2 { background: var(--green); color: #fff; }
-  .tile.hdr { background: var(--panel); border: 1px solid var(--border2); color: var(--text); }
-  .by { font-size: 11px; width: 34px; color: var(--muted); }
-  .by.me { color: var(--ok); }
   .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
            padding: 14px 16px; }
   .panel h2 { font-size: 12px; letter-spacing: 1px; color: var(--muted); margin: 0 0 10px; }
@@ -54,6 +57,8 @@
   .clk.turn { border-color: var(--ok); }
   .clk b { font-size: 22px; font-variant-numeric: tabular-nums; display: block; }
   .meter { margin: 0 0 10px; max-width: 360px; }
+  .big { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .big small { font-size: 13px; font-weight: 400; color: var(--muted); }
   .bar { height: 10px; background: var(--empty); border-radius: 5px; overflow: hidden; margin-top: 3px; }
   .bar i { display: block; height: 100%; background: var(--bar); }
   .kb { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
@@ -63,7 +68,6 @@
   .kb button.s0 { background: #232326; color: #6A6A72; }
   .kb button.s1 { background: var(--yellow); color: var(--ytext); }
   .kb button.s2 { background: var(--green); color: #fff; }
-  .secret { display: flex; gap: 5px; margin: 4px 0 12px; }
   @media (min-width: 500px) { .kb button { width: 38px; } .kb button.wide { width: 62px; } }
 </style>
 </head>
@@ -74,8 +78,7 @@
 </header>
 <main>
   <section id="join">
-    <p>Two players, two hidden words. Every guess is scored on both words, and both players
-       see both results. Find their word before they find yours.</p>
+    <p>Two players, two hidden words. Find theirs before they find yours.</p>
     <form id="joinform"><input id="name" placeholder="your name" maxlength="12" autofocus>
       <button>Join</button></form>
     <p id="joinerr" class="err"></p>
@@ -88,7 +91,7 @@
 
   <section id="choose" class="hidden">
     <h2 id="choosehead">Choose your secret word</h2>
-    <p class="muted">An answer word the other player will try to find. <b id="countdown"></b></p>
+    <p class="muted">Pick any answer word. Your opponent will try to find it. A random one is picked if time runs out. <b id="countdown"></b></p>
     <form id="secretform"><input id="secret" placeholder="5 letters" maxlength="5"
       autocomplete="off" autocapitalize="off" spellcheck="false"> <button id="secretbtn">Set word</button></form>
     <p class="err" id="secreterr"></p>
@@ -99,16 +102,12 @@
     <div class="clocks" id="clocks"></div>
     <div class="layout">
       <div>
-        <p class="cap" id="huntcap">HUNT <span>· their word</span></p>
-        <div class="board" id="hunt"></div>
-      </div>
-      <div>
-        <p class="cap">DEFEND <span>· your word</span></p>
-        <div class="board" id="defend"></div>
+        <p class="ghdr">tiles: their word · squares: yours · solid edge: your guess</p>
+        <div class="board" id="guesses"></div>
       </div>
       <div style="flex:1;min-width:260px">
         <div class="panel">
-          <h2>EXPOSURE <span class="muted">(answers still fitting)</span></h2>
+          <h2>EXPOSURE</h2>
           <div class="meter"><span id="mthem"></span><div class="bar"><i id="bthem"></i></div></div>
           <div class="meter"><span id="myou"></span><div class="bar"><i id="byou"></i></div></div>
         </div>
@@ -183,9 +182,9 @@ function apply(m) {
     case "joined":
       S.maxG = m.max_guesses; S.games = m.games;
       $("who").textContent = "· " + S.name;
-      $("lobbyinfo").textContent = `Opponent: ${m.opponent}. ${m.games} game${m.games === 1 ? "" : "s"}, ` +
-        `${m.max_guesses} guesses each, ${Math.round(m.clock_seconds)} s on each clock.` +
-        (m.opponent === "friend" ? " Send your friend this page's address." : "");
+      $("lobbyinfo").textContent = m.opponent !== "friend" ? "" : /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+        ? "Your friend needs your computer's network address (not localhost), the same port, and /duel."
+        : `Your friend can join at ${location.host}/duel.`;
       show("lobby"); return;
     case "choose_secret":
       S.game = m.game; S.secretEnd = Date.now() + m.seconds_left * 1000;
@@ -196,7 +195,7 @@ function apply(m) {
       show("choose"); return;
     case "secret_set":
       S.mySecret = m.word; $("secreterr").textContent = "";
-      $("secretok").textContent = `your word: ${UP(m.word)}. Waiting for the other player...`;
+      $("secretok").textContent = `Locked in: ${UP(m.word)}. Waiting for the other player...`;
       $("secret").disabled = true; $("secretbtn").disabled = true; break;
     case "start":
       S.opp = m.players.find(p => p !== S.name) || "";
@@ -250,20 +249,19 @@ function apply(m) {
 function tile(ch, cls) { return `<div class="tile ${cls}">${esc(ch)}</div>`; }
 function myTurn() { return S.phase === "play" && !S.over && S.toMove === S.name; }
 
-function drawBoard(el, owner, header) {
-  let h = "";
-  if (header) h += `<div class="row"><span class="by"></span>${[...header].map(c => tile(c, "hdr")).join("")}</div>`;
-  for (const t of S.turns) {
-    h += `<div class="row"><span class="by ${t.by === S.name ? "me" : ""}">${t.by === S.name ? "you" : "them"}</span>` +
-         colors(t.p[owner]).map((c, i) => tile(t.word[i], "s" + c)).join("") + `</div>`;
-  }
-  el.innerHTML = h;
+function drawGuesses() {
+  $("guesses").innerHTML = S.turns.map(t => {
+    const mine = t.by === S.name;
+    return `<div class="grow ${mine ? "mine" : "theirs"}" title="${mine ? "your guess" : "their guess"}"><div class="tiles">` +
+      colors(t.p[S.opp]).map((c, i) => tile(t.word[i], "s" + c)).join("") + `</div><div class="strip">` +
+      colors(t.p[S.name]).map(c => `<i class="s${c}"></i>`).join("") + `</div></div>`;
+  }).join("");
 }
 
 function meter(label, n, spanId, barId) {
-  if (n === undefined) { $(spanId).textContent = label + ": all answers fit"; $(barId).style.width = "100%"; return; }
-  $(spanId).textContent = `${label}: ${n} answer${n === 1 ? "" : "s"} fit`;
-  $(barId).style.width = Math.max(2, 100 * Math.log(Math.max(n, 1)) / Math.log(2315)) + "%";
+  const num = n === undefined ? "all" : n;
+  $(spanId).innerHTML = `${label}<div class="big">${num} <small>answers left</small></div>`;
+  $(barId).style.width = n === undefined ? "100%" : Math.max(2, 100 * Math.log(Math.max(n, 1)) / Math.log(2315)) + "%";
 }
 
 function drawClocks() {
@@ -281,10 +279,9 @@ function drawClocks() {
 
 function render() {
   if (S.phase !== "play") return;
-  drawBoard($("hunt"), S.opp);
-  drawBoard($("defend"), S.name, S.mySecret);
+  drawGuesses();
   meter("their word", S.cands[S.opp], "mthem", "bthem");
-  meter("your word", S.cands[S.name], "myou", "byou");
+  meter(`your word <b>${UP(S.mySecret)}</b>`, S.cands[S.name], "myou", "byou");
   $("turnline").textContent = S.toMove === null ? "" : myTurn() ? "YOUR TURN" : `${UP(S.toMove)}'S TURN`;
   $("typed").innerHTML = [0, 1, 2, 3, 4].map(i => i < S.buf.length ? tile(S.buf[i], "typed") : tile("", "")).join("");
   drawClocks(); drawKeyboard();
@@ -342,7 +339,7 @@ $("palette").onclick = e => { document.body.classList.toggle("hc"); e.target.blu
 setInterval(() => {
   if (S.phase === "choose" && !$("secret").disabled) {
     const s = Math.max(0, Math.ceil((S.secretEnd - Date.now()) / 1000));
-    $("countdown").textContent = `${s} s left (then a random word is picked for you)`;
+    $("countdown").textContent = `${s} s left`;
   } else if (S.phase === "choose") $("countdown").textContent = "";
   drawClocks();
 }, 200);
