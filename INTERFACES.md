@@ -198,7 +198,19 @@ class Duel:
   - `cover`: both players, `floor(log2(public_candidates(own secret)))` at the end.
   - A draw gives no `win` or `speed`.
 - `Match(players: list[str], games: int = 4)` creates each `Duel`, with first move
-  alternating (game 1: `players[0]`), and adds up `score`.
+  alternating (game 1: `players[0]`), and adds up `score`:
+
+  ```python
+  class Match:
+      players: list[str]
+      games: int
+      duels: list[Duel]                       # games started so far, oldest first
+      def new_game(self, secrets: dict[str, str], **duel_kwargs) -> Duel: ...
+          # starts the next game; duel_kwargs go to Duel (max_guesses, clock_seconds, ...);
+          # DuelError("match over") after `games` games
+      def totals(self, t: float) -> dict[str, int]: ...
+          # sum of each player's game "total"; t is used only for an unfinished game
+  ```
 
 ## 5. Bot interface (`bot/duel.py`, owner B)
 
@@ -268,6 +280,18 @@ The same port serves the page at `/duel`. `DuelServer(seed, opponent="friend",
 bot_style="careful", games=4, max_guesses=7, clock_seconds=120, bot_move_seconds=15,
 clock=time.monotonic, start_bot=None)`; pass everything after `seed` by keyword.
 `DuelServer.handler(ws)` is the websocket handler, as in `RaceServer`.
+
+To open a server in a test or script without wiring `websockets.serve` yourself:
+
+```python
+async with server.serving(host="localhost", port=0) as url:   # yields "ws://host:port"
+    ...                         # serves handler and the /duel page
+    await server.done.wait()    # asyncio.Event, set after `results`
+# on exit: the port closes, and the bot task and timers are cancelled
+```
+
+`serving()` doesn't start the bot itself: in bot mode the bot still starts when the
+human's `join` arrives, as above.
 
 ## 7. The example game: `tests/fixtures/duel_example.jsonl`
 
