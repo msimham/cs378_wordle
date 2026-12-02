@@ -126,10 +126,10 @@ are private to the prober.
 |---|---|---|
 | Win | +10 to the winner (attack, defend, flag or forfeit) | +10 |
 | Speed | winner only: +2 per unused guess | 3 of 7 used → +8 |
-| Clock | both: +1 per full 15 s left | 1:12 → +4 |
+| Clock | both: +1 per full 15 s left | 83 s left → +5 |
 | Cover | both: `floor(log2(public candidates of your secret))` at game end | 1 → 0 |
 
-A draw gives no Win or Speed points. A match is 4 games.
+Total for you: 23, as in `tests/fixtures/duel_example.jsonl` (Rival: clock +5, total 5). A draw gives no Win or Speed points. A match is 4 games.
 
 ## I.2 What is public, and the leak invariant
 
