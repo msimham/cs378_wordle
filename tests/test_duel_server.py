@@ -477,7 +477,69 @@ def test_bot_mode_starts_bot_and_charges_fixed_move_time():
         return url
 
     url = run(main())
-    assert calls == [(url, "bot", "plain", 77)]
+    assert len(calls) == 1 and calls[0][0].startswith(url) and calls[0][1:] == ("bot", "plain", 77)
+
+
+# 7b. only the server-started bot gets bot clocks --------------------------------------------
+
+async def _idle_bot(url, *, name, style, seed):
+    await asyncio.sleep(30)
+
+
+def test_a_human_claiming_bot_true_still_flags_on_the_real_clock():
+    async def main():
+        clock = FakeClock()
+        async with make_server(clock, clock_seconds=2).serving(host="localhost", port=0) as url:
+            alice = await Player.connect(url, "alice")
+            await alice.send(type="join", name="alice", bot=True)   # the claim must be ignored
+            await alice.recv()
+            bob = await Player.connect(url, "bob")
+            await bob.send(type="join", name="bob", bot=False)
+            await bob.recv()
+            await pick_secrets(clock, alice, bob, "crane", "whelp")
+            clock.at(5)                                             # alice stalls past her 2 s
+            over = (await bob.until("game_over"))[-1]
+            assert over["outcome"] == {"winner": "bob", "reason": "flag"}
+
+    run(main())
+
+
+def test_bot_mode_refuses_a_human_named_bot():
+    async def main():
+        clock = FakeClock()
+        async with make_server(clock, opponent="bot", start_bot=_idle_bot).serving(
+                host="localhost", port=0) as url:
+            ws = await Player.connect(url, "bot")
+            await ws.send(type="join", name="bot", bot=False)
+            assert await ws.recv() == {"type": "error", "reason": "name taken"}
+
+    run(main())
+
+
+def test_bot_mode_second_human_is_refused_and_the_real_bot_gets_the_seat():
+    seated = []
+
+    async def real_bot(url, *, name, style, seed):
+        await asyncio.sleep(0.2)                    # the second human gets there first
+        ws = await connect(url)
+        await ws.send(json.dumps({"type": "join", "name": name, "bot": True}))
+        seated.append(json.loads(await ws.recv())["type"])
+        await ws.close()
+
+    async def main():
+        clock = FakeClock()
+        server = make_server(clock, opponent="bot", start_bot=real_bot)
+        async with server.serving(host="localhost", port=0) as url:
+            alice = await Player.connect(url, "alice")
+            await alice.send(type="join", name="alice", bot=False)
+            await alice.recv()
+            carol = await Player.connect(url, "carol")
+            await carol.send(type="join", name="carol", bot=False)
+            assert await carol.recv() == {"type": "error", "reason": "duel full"}
+            await asyncio.sleep(0.5)
+            assert seated == ["joined"]
+
+    run(main())
 
 
 # 8. a two-game match -----------------------------------------------------------------------

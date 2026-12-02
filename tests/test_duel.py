@@ -608,3 +608,25 @@ def test_a_player_out_of_guesses_sits_out_and_defend_decides():
     assert d.to_move == "bob"  # alice sits out
     d.guess("bob", "pinch", 5)
     assert d.done(5) and d.outcome(5).reason in ("defended", "draw")
+
+
+def test_flag_is_latched_once_reported():
+    d = example_duel(clock_seconds=10)
+    d.guess("alice", "moist", 3)  # bob's clock runs out at t=13
+    assert d.outcome(20).reason == "flag"
+    frozen = (d.score(20), d.clocks(20), d.outcome(20))
+    for t in (0, 5, 13, 100):
+        assert (d.score(t), d.clocks(t), d.outcome(t)) == frozen
+        assert d.done(t)
+
+
+def test_match_totals_keep_an_earlier_flag():
+    m = Match(["alice", "bob"], games=2)
+    secrets = {"alice": "crane", "bob": "whelp"}
+    g1 = m.new_game(secrets, clock_seconds=10)
+    g1.guess("alice", "moist", 3)
+    assert g1.outcome(20).reason == "flag"  # the server reads the flag at t=20
+    g2 = m.new_game(secrets)  # bob moves first and solves alice's word at t=1
+    g2.guess("bob", "crane", 1)
+    expected = {p: g1.score(20)[p]["total"] + g2.score(1)[p]["total"] for p in m.players}
+    assert m.totals(1) == expected
