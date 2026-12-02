@@ -3,13 +3,18 @@ rules, determinism. The client half (fixture through a fake websocket) is furthe
 
 from __future__ import annotations
 
+import asyncio
+import inspect
+import json
 import math
 import random
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from bot.duel import STYLES, DuelBot
+from bot.duel_client import DuelBotClient, DuelRefused, run_duel_bot
 from bot.factory import BotSpec, make_bot
 from bot.patterns import feedback_b
 from bot.pools import AllWordsPool
@@ -225,3 +230,82 @@ def test_choose_secret_is_seeded_and_an_answer(duel_bots, words, table):
 def test_unknown_secret_is_rejected(duel_bots):
     with pytest.raises(ValueError):
         duel_bots(0.0).next_move("xxxxx", [])
+
+
+# ------------------------------------------------------------------ the client, on the fixture
+
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "duel_example.jsonl"
+
+# bob's DuelHistory in the example: (word, pattern on WHELP, pattern on CRANE)
+BOB_HISTORY = [("moist", 0, 0), ("slate", 28, 20), ("dough", 1, 0), ("pinch", 82, 12),
+               ("whelp", 242, 9)]
+
+
+class FakeSocket:
+    """Plays back a list of server messages; records what the client sends."""
+
+    def __init__(self, messages):
+        self._inbox = [json.dumps(m) for m in messages]
+        self.sent = []
+
+    async def send(self, message):
+        self.sent.append(json.loads(message))
+
+    async def recv(self):
+        if not self._inbox:
+            raise ConnectionError("fake socket closed: the client wanted more messages")
+        return self._inbox.pop(0)
+
+
+def fixture_messages(who):
+    lines = [json.loads(line) for line in FIXTURE.read_text().splitlines() if line.strip()]
+    return [x["msg"] for x in lines if x["dir"] == "out" and x["who"] == who]
+
+
+def run_client(bot, messages, name):
+    ws = FakeSocket(messages)
+    res = asyncio.run(asyncio.wait_for(DuelBotClient(bot, name=name).play_on(ws), 10))
+    return ws, res
+
+
+def test_fixture_through_the_client_builds_bobs_duel_history(duel_bots):
+    bot = duel_bots(STYLES["careful"])
+    ws, res = run_client(bot, fixture_messages("bob"), "bob")
+    assert ws.sent[0] == {"type": "join", "name": "bob", "bot": True}
+    assert ws.sent[1] == {"type": "secret", "word": bot.choose_secret(1)}
+    [game] = res.games
+    assert game.secret == "whelp"  # from secret_set, not from what the bot sent
+    assert game.history == BOB_HISTORY
+    assert game.players == ["alice", "bob"] and game.first == "alice"
+    assert game.game_over["outcome"] == {"winner": "alice", "reason": "solved"}
+    assert res.match == {"alice": 23, "bob": 5} and res.invalid == []
+    # It moved on exactly bob's two turns, with next_move on the history at that point.
+    guesses = [m["word"] for m in ws.sent if m["type"] == "guess"]
+    assert guesses == [bot.next_move("whelp", BOB_HISTORY[:1]),
+                       bot.next_move("whelp", BOB_HISTORY[:3])]
+    assert all(m["type"] in ("join", "secret", "guess") for m in ws.sent)
+
+
+def test_fixture_as_alice_swaps_the_pattern_order(duel_bots):
+    _, res = run_client(duel_bots(0.0), fixture_messages("alice"), "alice")
+    assert res.games[0].secret == "crane"
+    assert res.games[0].history == [(w, theirs, mine) for w, mine, theirs in BOB_HISTORY]
+
+
+def test_client_keeps_hidden_patterns_as_none_and_raises_on_error(duel_bots):
+    msgs = fixture_messages("bob")
+    i = next(k for k, m in enumerate(msgs) if m["type"] == "guessed" and m["word"] == "slate")
+    msgs[i] = {**msgs[i], "patterns": {"alice": None, "bob": 28}, "smoked": True}
+    _, res = run_client(duel_bots(0.0), msgs, "bob")
+    assert res.games[0].history[1] == ("slate", 28, None)
+    with pytest.raises(DuelRefused, match="duel full"):
+        run_client(duel_bots(0.0), [{"type": "error", "reason": "duel full"}], "bob")
+
+
+def test_run_duel_bot_has_the_agreed_signature():
+    sig = inspect.signature(run_duel_bot)
+    assert list(sig.parameters) == ["url", "name", "style", "seed"]
+    assert {k: p.default for k, p in sig.parameters.items() if k != "url"} == {
+        "name": "bot", "style": "careful", "seed": 0}
+    assert all(p.kind is p.KEYWORD_ONLY for k, p in sig.parameters.items() if k != "url")
+    assert inspect.iscoroutinefunction(run_duel_bot)
