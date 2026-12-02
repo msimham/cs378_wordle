@@ -19,6 +19,8 @@ With leak_weight == 0 and |C_mine| > 1 the bot picks exactly what GreedyBot pick
 same candidates: the same pool, partition, scorer and tie-break, and no leak term at all
 (not "0 * leak", so the scores are bit-identical).
 
+The bot never guesses a word already played (design §I.4.1).
+
 Stateless like GreedyBot: every call rebuilds both candidate sets from the history. The memo
 is keyed by (my_secret, history) and caches a pure function.
 """
@@ -148,6 +150,12 @@ class DuelBot:
         if self.leak_weight != 0:
             scores = scores - self.leak_weight * self._leak(
                 self._col[my_secret], cols_m, rows)
+        # Never repeat a word: it shows nothing new, scores exactly 0, and with λ > 0 it could
+        # beat every useful guess (a stall). With λ = 0 a useful guess always scores above 0,
+        # so this never changes a plain move.
+        played = np.array([words.row_of(g) for g, _, _ in history], dtype=np.int32)
+        if len(played):
+            scores = np.where(np.isin(rows, played), -np.inf, scores)
         is_cand_row = np.zeros(len(words.guesses), dtype=bool)
         is_cand_row[words.answer_rows[cols_t]] = True
         return words.guesses[pick_best(rows, scores, is_cand_row[rows])]

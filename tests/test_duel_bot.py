@@ -200,6 +200,25 @@ def test_hidden_patterns_are_skipped(duel_bots):
     assert len(cm_hidden) > len(cm_full) and np.array_equal(ct_full, ct_hidden)
 
 
+def test_never_repeats_a_word_even_when_very_careful(duel_bots, words):
+    """With a large λ, an old word (score exactly 0) would beat every useful guess. Before
+    the no-repeat rule, λ = 10 repeated 399 times in 40 self-play games."""
+    bot = duel_bots(10.0)
+    rng = random.Random(4)
+    for _ in range(10):
+        s = {"a": rng.choice(words.answers), "b": rng.choice(words.answers)}
+        mover, played = "a", []
+        for _ in range(14):
+            other = "b" if mover == "a" else "a"
+            h = [(g, feedback_b(g, s[mover]), feedback_b(g, s[other])) for g in played]
+            g = bot.next_move(s[mover], h)
+            assert g not in played
+            played.append(g)
+            if g == s[other]:
+                break
+            mover = other
+
+
 # ------------------------------------------------------------------ determinism
 
 
