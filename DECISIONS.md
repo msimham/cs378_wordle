@@ -156,15 +156,93 @@ guesses is not measured.
 
 ---
 
-## D5. Leak weight λ (owner: B, graded) — TBD
+## D5. Leak weight λ: does the defend term matter? (owner: B, graded)
 
-Double Edge (docs/double_edge_design.md §I.4.3). Filled in by Mahitha in phase 3.
+**Question.** The duel bot scores a guess as gain − λ · leak: how much it learns about the
+opponent's word minus what it gives away about its own. Is λ > 0 better than the plain
+Wordle bot (λ = 0)? If not, Double Edge is just "Wordle where your opponent picks the word".
+
+**Decision rule, written before running** (design §I.4.3): λ's points rate against λ = 0 is
+(wins + ½ draws) / games, with the normal 95% interval. If no λ > 0 has an interval entirely
+above 0.5, the defend term is cosmetic. Otherwise the λ with the highest rate is the default.
+
+**Evidence** (`python -m bench.duel --out results/duel_tournament.json`, branch `phase-2-3`
+off 6fd51a0; 200 seeded answer pairs per pairing, each played twice with the first move
+swapped, 4,000 games through `game/duel.py`; person-vocabulary bots as in D7; power-ups off):
+
+| λ vs λ = 0 | games | wins | losses | points rate | 95% interval |
+|---|---|---|---|---|---|
+| 0.25 | 400 | 300 | 100 | 0.750 | 0.708–0.792 |
+| 0.5 | 400 | 311 | 89 | 0.777 | 0.737–0.818 |
+| 1 | 400 | 313 | 87 | 0.782 | 0.742–0.823 |
+| **2** | 400 | **319** | 81 | **0.797** | **0.758–0.837** |
+
+| head to head (a vs b) | a's rate | 95% interval |
+|---|---|---|
+| 0.5 vs 0.25 | 0.552 | 0.504–0.601 |
+| 1 vs 0.25 | 0.578 | 0.529–0.626 |
+| 2 vs 0.25 | 0.547 | 0.499–0.596 |
+| 1 vs 0.5 | 0.470 | 0.421–0.519 |
+| 2 vs 0.5 | 0.472 | 0.424–0.521 |
+| 2 vs 1 | 0.490 | 0.441–0.539 |
+
+- **The defend term is real:** every λ > 0 beats λ = 0 about 3 games in 4, with every
+  interval well above 0.5. Not giving your own word away matters as much as finding theirs.
+- **Decision by the rule: λ = 2** (`CAREFUL_LEAK_WEIGHT`, the careful style).
+- **Caveat, reported honestly:** among λ = 0.5, 1 and 2 the head-to-head results are within
+  noise (all intervals include 0.5; 0.5 even edges the others). The rule picks 2 on the
+  rate against λ = 0; the data can't separate 0.5–2 from each other. λ = 0.25 is a little
+  weaker than the rest.
+- **Smoke (bot power-up, phase 3):** λ = 2 with Smoke against λ = 2 without, same 400
+  games: rate 0.520 (0.471–0.569). It smoked in 399 of them (usually its opener), but the
+  gain isn't significant. It stays on: it's legal play and costs nothing.
+- Determinism: `./check.sh` replays the first 3 pairs of every pairing (and the Smoke run)
+  and requires identical games, and checks the file's `games_sha256`.
 
 ---
 
-## D6. Defend rule and the 7-guess limit (owner: A) — TBD
+## D6. Defend rule and the 7-guess limit (owner: A) — proposed, for Tony to confirm
 
-Double Edge (docs/double_edge_design.md §I.8). Filled in by Tony in phase 3.
+**Question** (design §I.8, §I.10): how often does a game reach the defend rule (both players
+use all 7 guesses), and is 7 the right limit?
+
+**Evidence** (the D5 tournament above, 4,000 bot games):
+
+| | |
+|---|---|
+| endings | **solved 4,000**, defended 0, draw 0 |
+| game length (guesses by both players) | 1: 3 · 2: 34 · 3: 270 · 4: 963 · 5: 1,494 · 6: 829 · 7: 330 · 8: 59 · 9: 14 · 10: 4 |
+| most guesses used by one player in any game | 5 of 7 |
+| first mover wins | 2,111 / 4,000 = 52.8 % |
+
+- Both players leak with every guess, so words are found fast: a game is usually over by
+  each player's third guess. This confirms the §I.10 worry that games could be short.
+- The 7-guess limit never binds between bots, and the defend rule never decides a game.
+  People need more guesses than the bot (D7: about 3.6 for the bot), so for people the limit
+  and the defend rule are a backstop, not the main way to win.
+- The first-mover edge is small, and a match alternates who moves first (R2), so a match
+  is fair.
+
+**Proposed decision: keep 7 guesses and the defend rule.** They cost nothing, are tested
+(including the defend win and draw in `tests/test_duel.py` and `checks duel`), and bound
+games against people who play slowly or defensively. Raising the limit would change
+nothing for bots; lowering it would make the defend path reachable but would turn many
+attack wins into defend wins, a different game. Revisit with logs of human games.
+
+---
+
+## D8. Power-up rules left open by the spec (owner: A and B) — settled in phase 2
+
+- **Swap respects Probe:** a swap must also agree with the opponent's probe answers, so
+  R7's promise ("nothing the opponent has learned becomes false") holds as written.
+- **Probe's answer is the leak rule's one exception:** it goes to the prober only.
+- **Sitting out:** Probe and Swap use turns, not guesses, so one player can run out of
+  guesses first; they are skipped until the other has used theirs.
+- **Smoke is not a turn:** it costs no clock time and arms your next guess. The opponent
+  learns of it with that guess (`"smoked": true`), not before.
+- Evidence that the code follows these: `python -m checks duel` (0 mismatches against the
+  bot side's independent rules in 400 seeded games covering every power-up edge, and four
+  power-up mutants caught in `tests/test_checks.py`).
 
 ---
 

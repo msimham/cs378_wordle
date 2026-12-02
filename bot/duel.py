@@ -58,8 +58,9 @@ from bot.wordlists import WordLists
 #: secret). A pattern is None only when it was hidden from this player (phase 2 Smoke).
 DuelHistory = Sequence[tuple[str, int | None, int | None]]
 
-#: λ for the "careful" style until D5's tournament picks one (phase 3). Provisional.
-CAREFUL_LEAK_WEIGHT = 1.0
+#: λ for the "careful" style, chosen by D5's tournament (DECISIONS.md D5, python -m bench.duel):
+#: the highest points rate against λ = 0 (0.797, 95% interval 0.758–0.837).
+CAREFUL_LEAK_WEIGHT = 2.0
 #: Smoke (R7) when hiding this guess's colors on its own word is worth at least this many
 #: bits: the leak-free best guess's gain minus the careful choice's score.
 SMOKE_MIN_BITS = 1.0

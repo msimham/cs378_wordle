@@ -378,11 +378,12 @@ This decides whether Double Edge is more than "Wordle where your opponent picks 
 1. **Phase 1, the core game:** R1–R6, R8, R9 (no power-ups). `game/duel.py`,
    `game/duel_server.py`, `bot/duel.py` with λ, `bot/duel_client.py`, `checks/ref_duel.py`,
    the tests above, and a playable `demo/web/duel.html` against the bot.
-2. **Phase 2, power-ups:** R7 (Smoke, Probe, Swap) in the core, server, page, reference and
-   tests. The bot doesn't use power-ups yet.
-3. **Phase 3, evidence and polish:** the D5 tournament and DECISIONS.md entry, a
-   `demo.duel` script with `--web` and `--scripted`, README section, and optionally bot
-   secret choice and bot power-ups.
+2. **Phase 2, power-ups (done):** R7 (Smoke, Probe, Swap) in the core, server, page, reference and
+   tests. The careful bot uses Smoke.
+3. **Phase 3, evidence and polish (done, except hand-written cases):** the D5 tournament
+   (`python -m bench.duel`, `results/duel_tournament.json`) and DECISIONS.md D5, D6
+   (proposed) and D8, the `demo.duel` script, README section. Bot secret choice stays a
+   seeded pick. The §I.5 hand-written cases must be written by a person.
 
 ## I.8 Decisions log entries to add
 

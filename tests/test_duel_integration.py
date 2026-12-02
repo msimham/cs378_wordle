@@ -21,6 +21,7 @@ duel_server = pytest.importorskip(
 
 from websockets.asyncio.server import serve  # noqa: E402
 
+from bot.duel import STYLES  # noqa: E402
 from bot.duel_client import DuelBotClient, run_duel_bot  # noqa: E402
 from bot.factory import BotSpec, make_bot  # noqa: E402
 from bot.patterns import feedback_b  # noqa: E402
@@ -83,7 +84,7 @@ def test_plain_against_careful_through_the_real_server(duel_bot, words, table):
     async def run():
         async with duel_server_at(7, opponent="friend", games=2) as url:
             plain = DuelBotClient(duel_bot(0.0), name="plain", seed=1)
-            careful = DuelBotClient(duel_bot(1.0), name="careful", seed=2)
+            careful = DuelBotClient(duel_bot(STYLES["careful"]), name="careful", seed=2)
             a = asyncio.create_task(plain.play(url))
             await asyncio.sleep(0.05)  # join order: plain is players[0]
             b = asyncio.create_task(careful.play(url))
@@ -97,7 +98,7 @@ def test_plain_against_careful_through_the_real_server(duel_bot, words, table):
     for gp, gc in zip(p.games, c.games):  # both saw the same game, from their own side
         assert gp.history == [(w, theirs, mine) for w, mine, theirs in gc.history]
     assert [g.first for g in p.games] == ["plain", "careful"]  # first move alternates
-    assert any(g.smoked for g in c.games)  # careful smokes (game 2: its SOARE opener)
+    assert any(g.smoked for g in c.games)  # careful smokes at least once
     assert not any(g.smoked for g in p.games)  # plain (λ = 0) never does
     # Same seeds, same moves.
     again = asyncio.run(run())

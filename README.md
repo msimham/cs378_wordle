@@ -258,10 +258,11 @@ To play solo without a server, run `python -m game.tui`.
 
 ## Double Edge (second game mode)
 
-**Status: phase 1 is playable.** The game side (`game/duel.py`, `game/duel_server.py` and
+**Status: phases 1–3 are done.** The game side (`game/duel.py`, `game/duel_server.py` and
 the page `demo/web/duel.html`, Tony) and the bot side (`bot/duel.py`, `bot/duel_client.py`,
-`checks/ref_duel.py`, Mahitha) are merged and tested against each other. Power-ups (R7) are
-phase 2. To play, see [How to play](#how-to-play).
+`checks/ref_duel.py`, Mahitha) are merged and tested against each other, power-ups
+included, and the D5 tournament has picked the careful bot's λ. To play, see
+[How to play](#how-to-play).
 
 **The game.** Two players each pick a secret word and try to guess the other's. There is
 one shared list of guesses, and players take turns adding to it. Every guess is colored on
@@ -270,11 +271,20 @@ a lot about your opponent's word can also give a lot away about yours. You win b
 the other word first. If both players use all 7 guesses, the player whose own word still
 has more possible answers wins. Each player has a 120-second chess clock.
 
+**Power-ups**, once each per game, on your turn (buttons under the guess box):
+- **Smoke** (free, not a turn): your next guess's colors on *your* word are hidden from
+  the opponent.
+- **Probe** (uses your turn, not a guess): ask whether one letter is in their word. Only
+  you hear the answer.
+- **Swap** (uses your turn, not a guess): trade your word for another answer that fits
+  every color and probe answer the opponent has seen. The page lists the options.
+
 **The bot** (`bot/duel.py`) scores every word two ways: how much it would reveal about the
 opponent's word, and exactly how much it would give away about its own word. It comes in
 two styles. **Plain** ignores what it gives away and plays like the race bot. **Careful**
-avoids giving its own word away. How careful it should be is decision D5, measured by a
-tournament in phase 3. When it plays a person it doesn't know Wordle's answer list. Its possible words and
+avoids giving its own word away (λ = 2), and Smokes once when hiding a guess is worth at
+least a bit. The tournament (`python -m bench.duel`, DECISIONS.md D5) found careful bots
+beat plain ones about 3 games in 4. When it plays a person it doesn't know Wordle's answer list. Its possible words and
 its guesses come from the standard English dictionary (SCOWL 60, plus the answers it lacks),
 like a regular player. Knowing the list would win it about 60 % of games against itself
 (DECISIONS.md D7, `python -m bench.vocab`).
