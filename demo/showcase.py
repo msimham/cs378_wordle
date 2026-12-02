@@ -1,19 +1,19 @@
-"""The landing page: watch demos 1-3 play themselves, or play Double Edge.
+"""The landing page: three Double Edge demos that play themselves, and Double Edge to play.
 
     python -m demo.showcase              # opens http://localhost:8765
     python -m demo.showcase --port 9000
     python -m demo.showcase --host 0.0.0.0   # a friend on the same network can join a duel
 
-The page at http://localhost:8765 has one button per demo. A click starts that demo's real
-race (the race server and the bot, as in `python -m demo.race --web`) on a free port and
-opens the usual race page. The page plays your side by itself: it types a scripted list
-of guesses one letter at a time, so you can watch the whole demo without typing.
-Only one race runs at a time; starting a demo stops the one before it.
+Everything on the page is Double Edge, run on Tony's real duel server (game/duel_server.py)
+on a free port, with the real DuelBot. Only one runs at a time; starting one stops the last.
 
-The page also has a self-playing Double Edge demo (/duel/demo: one game against the bot, the
-page plays your side and shows Smoke, Probe and Swap with captions) and two Double Edge buttons. Each starts Tony's real duel server
-(game/duel_server.py) on a free port, in bot mode (the server starts the DuelBot) or friend
-mode (a second person opens the same link), and opens its /duel page, where you play.
+- Demos 1-3 (/duel/demo/N): one game against the bot. The duel page (?auto=1&demo=N) plays
+  your side slowly, uses Smoke, Probe and Swap where they help, and captions what happens.
+  1: a whole game. 2: the server colors with an injected bug, and the page's check catches
+  it. 3: you hide QAJAQ (allowed for this demo only), which the bot can't handle.
+- Play vs bot / Play vs friend (/duel/bot, /duel/friend): a 2-game match you play.
+
+The Wordle Race demos are still there from the command line (python -m demo.race, ...).
 """
 
 from __future__ import annotations
@@ -26,14 +26,15 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from demo import cannot_handle, catch_bug, race
-from demo.common import bot
-from demo.live import LiveRace
+from demo.catch_bug import buggy_feedback
 from game import rules
 
 HUB_PAGE = Path(__file__).resolve().parent / "web" / "showcase.html"
-NAME = "you"
 DUEL_GAMES = 2  # a short match: each player moves first once
+# The self-playing demos: one game each, with the bot's secret fixed by `seed`.
+DEMOS = {1: {"seed": 0},
+         2: {"seed": 0, "feedback": buggy_feedback},   # the server colors with the bug
+         3: {"seed": 0, "any_legal_secret": True}}     # you may hide QAJAQ
 
 
 class LiveDuel:
@@ -41,10 +42,12 @@ class LiveDuel:
     or stop() is called."""
 
     def __init__(self, opponent: str, *, seed: int = 0, host: str = "localhost",
-                 games: int = DUEL_GAMES) -> None:
+                 games: int = DUEL_GAMES, feedback=None, any_legal_secret: bool = False) -> None:
         from game.duel_server import DuelServer
 
-        self.server = DuelServer(seed, opponent=opponent, bot_style="careful", games=games)
+        self.server = DuelServer(seed, opponent=opponent, bot_style="careful", games=games,
+                                 any_legal_secret=any_legal_secret)
+        self.feedback = feedback  # replaces game.rules.feedback while it runs (demo 2's bug)
         self.host = host
         self.port = 0
         self._ready = threading.Event()
@@ -56,6 +59,9 @@ class LiveDuel:
     async def _run(self) -> None:
         self._loop = asyncio.get_running_loop()
         self._stop = asyncio.Event()
+        real = rules.feedback
+        if self.feedback is not None:
+            rules.feedback = self.feedback  # the server (game/duel.py) colors with it
         try:
             async with self.server.serving(self.host, 0) as url:
                 self.port = int(url.rsplit(":", 1)[1])
@@ -64,6 +70,8 @@ class LiveDuel:
         except Exception as e:  # surfaced by start()
             self._error = e
             self._ready.set()
+        finally:
+            rules.feedback = real
 
     def start(self, timeout: float = 30.0) -> None:
         self._thread.start()
@@ -76,20 +84,12 @@ class LiveDuel:
         self._thread.join(timeout=5)
 
 
-def configs() -> dict[int, dict]:
-    """Each demo's live race: secret, feedback, what the page shows, and the guesses played."""
-    return {1: race.live_config(rules.pick_secret(1124)),
-            2: catch_bug.live_config(),
-            3: cannot_handle.live_config()}
-
-
 class Showcase:
-    """Starts one demo race at a time, each on a fresh port, for the hub page's buttons."""
+    """Starts one duel at a time, each on a fresh port, for the hub page's buttons."""
 
     def __init__(self, host: str = "localhost", port: int = 8765) -> None:
         self.host, self.port = host, port
-        self.configs = configs()
-        self.current: LiveRace | LiveDuel | None = None
+        self.current: LiveDuel | None = None
         self._lock = threading.Lock()
         self.http: ThreadingHTTPServer | None = None
 
@@ -97,32 +97,20 @@ class Showcase:
     def url(self) -> str:
         return f"http://localhost:{self.port}"
 
-    def start_demo(self, n: int) -> LiveRace:
-        cfg = self.configs[n]
+    def start_duel(self, opponent: str, games: int = DUEL_GAMES, **options) -> LiveDuel:
         with self._lock:
             if self.current is not None:
                 self.current.stop()  # also puts game.rules.feedback back after demo 2
-            page = {"title": cfg["title"], "intro": cfg["intro"], **cfg["page"],
-                    "autoplay": cfg["autoplay"], "hub": self.url, "demo": n}
-            # linger: keep serving the bot's board after the race, for the end-of-race reveal
-            live = LiveRace(cfg["secret"], host=self.host, port=0, feedback=cfg["feedback"],
-                            linger=600, page=page,
-                            show_bot=True)  # nobody competes here, so the bot's board is live
-            live.start()
-            self.current = live
-            return live
-
-    def start_duel(self, opponent: str, games: int = DUEL_GAMES) -> LiveDuel:
-        with self._lock:
-            if self.current is not None:
-                self.current.stop()
-            live = LiveDuel(opponent, host=self.host, games=games)
+            live = LiveDuel(opponent, host=self.host, games=games, **options)
             live.start()
             self.current = live
             return live
 
     def serve(self) -> None:
-        bot("all"), bot("candidates")  # build the table once, before the first click
+        from bot.duel_client import _build
+
+        # build and warm up the careful bot in the background, so the first click is quick
+        threading.Thread(target=_build, args=("careful",), daemon=True).start()
         showcase = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -130,28 +118,18 @@ class Showcase:
                 path = self.path.split("?")[0]
                 if path in ("/", "/index.html"):
                     return self._send(200, HUB_PAGE.read_bytes(), "text/html; charset=utf-8")
-                if path == "/demos.json":  # the guesses each demo plays, for the buttons
-                    body = {n: c["autoplay"] for n, c in showcase.configs.items()}
-                    return self._send(200, json.dumps(body).encode(), "application/json")
-                if path.startswith("/start/") and path[7:] in ("1", "2", "3"):
+                demo = path[len("/duel/demo/"):] if path.startswith("/duel/demo/") else None
+                if path in ("/duel/bot", "/duel/friend") or demo in ("1", "2", "3"):
+                    # a demo: one game against the bot; the page plays itself (?auto=1&demo=N)
                     try:
-                        live = showcase.start_demo(int(path[7:]))
-                    except OSError as e:
-                        return self._send(500, json.dumps({"error": str(e)}).encode(),
-                                          "application/json")
-                    url = f"http://localhost:{live.port}/?name={NAME}&auto=1"
-                    return self._send(200, json.dumps({"url": url}).encode(), "application/json")
-                if path in ("/duel/bot", "/duel/friend", "/duel/demo"):
-                    # demo: one game against the bot; the page plays itself (?auto=1)
-                    demo = path == "/duel/demo"
-                    try:
-                        live = (showcase.start_duel("bot", games=1) if demo
+                        live = (showcase.start_duel("bot", games=1, **DEMOS[int(demo)]) if demo
                                 else showcase.start_duel(path[6:]))
                     except OSError as e:
                         return self._send(500, json.dumps({"error": str(e)}).encode(),
                                           "application/json")
                     host = self.headers.get("Host", "localhost").rsplit(":", 1)[0]
-                    url = f"http://{host}:{live.port}/duel?hub={showcase.url}" + ("&auto=1" if demo else "")
+                    url = (f"http://{host}:{live.port}/duel?hub={showcase.url}"
+                           + (f"&auto=1&demo={demo}" if demo else ""))
                     return self._send(200, json.dumps({"url": url}).encode(), "application/json")
                 self._send(404, b"not found\n", "text/plain")
 
@@ -187,8 +165,8 @@ def main(argv=None) -> int:
         show.serve()
     except OSError as e:
         raise SystemExit(f"could not start on port {args.port}: {e.strerror or e} (try --port)")
-    print(f"  Demo showcase on {show.url}: click a demo to watch it play itself,")
-    print("  or a Double Edge button to play the bot or a friend.")
+    print(f"  Double Edge on {show.url}: click a demo to watch it play itself,")
+    print("  or Play vs bot / Play vs friend.")
     print("  Ctrl-C to stop.")
     if not args.no_browser:
         webbrowser.open(show.url)

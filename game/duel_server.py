@@ -22,7 +22,8 @@ POLL = 0.05  # real seconds between timer checks; decisions use clock() only
 
 class DuelServer:
     def __init__(self, seed, *, opponent="friend", bot_style="careful", games=4, max_guesses=7,
-                 clock_seconds=120, bot_move_seconds=15, clock=time.monotonic, start_bot=None):
+                 clock_seconds=120, bot_move_seconds=15, clock=time.monotonic, start_bot=None,
+                 any_legal_secret=False):
         if opponent not in ("friend", "bot"):
             raise ValueError("opponent must be 'friend' or 'bot'")
         self.seed = seed
@@ -34,6 +35,9 @@ class DuelServer:
         self.bot_move_seconds = bot_move_seconds
         self.clock = clock
         self.start_bot = start_bot
+        # A house rule for the showcase's demo 3 only: a secret may be any legal guess, not
+        # just an answer (R1). Off everywhere else.
+        self.any_legal_secret = any_legal_secret
         self.done = asyncio.Event()
         self.lock = asyncio.Lock()
         self.names = {}    # player_id -> name, in join order
@@ -167,7 +171,8 @@ class DuelServer:
         if name in self.secrets:
             return await self._send(ws, {"type": "invalid", "reason": "secret already set"})
         word = rules.normalize(word)
-        if word not in rules.ANSWERS:
+        if word not in rules.ANSWERS and not (self.any_legal_secret
+                                              and rules.check_guess(word, [], False) is None):
             return await self._send(ws, {"type": "invalid", "reason": "not an answer"})
         self.secrets[name] = word
         await self._send(ws, {"type": "secret_set", "word": word})

@@ -10,9 +10,9 @@ guesses wins. Equal guesses is a draw.
 - Decisions and evidence: [DECISIONS.md](DECISIONS.md)
 - Debugging story (symptom, cause, fix, check): [DEBUGGING.md](DEBUGGING.md)
 - Starting point, who built what, and agent use: [Starting point and credit](#starting-point-and-credit)
-- **How to play:** see [How to play](#how-to-play) below. `python -m demo.showcase` opens a
-  page with a button for every demo and for Double Edge.
-- Second game mode (phase 1 playable): [Double Edge](#double-edge-second-game-mode). The
+- **How to play:** see [How to play](#how-to-play) below. `python -m demo.showcase` opens the
+  Double Edge page: three demos that play themselves, and Play vs bot / vs friend.
+- Second game mode (phases 1-3 done): [Double Edge](#double-edge-second-game-mode). The
   design is in [docs/double_edge_design.md](docs/double_edge_design.md).
 
 ## Setup and the one command
@@ -46,8 +46,7 @@ The first page has a button for each thing you can do:
 
 | button | what happens |
 |---|---|
-| **Watch demo 1 / 2 / 3** | a Wordle Race demo plays itself against the real bot (see [Demo](#demo)) |
-| **Watch demo 4** (Double Edge) | one game against the real bot that plays itself slowly: it uses Smoke, then Probe, then Swap, with a caption explaining each |
+| **Watch demo 1 / 2 / 3** | a Double Edge game against the real bot plays itself, slowly, with captions; power-ups are used where they help (table below) |
 | **Play vs bot** (Double Edge) | starts the duel server with the careful DuelBot; enter your name, pick a secret word, and take turns guessing its word |
 | **Play vs friend** (Double Edge) | starts a duel server for two people; you join, and your friend opens the same link |
 
@@ -86,28 +85,32 @@ Add `--scripted` to any demo to skip the live game: a scripted player stands in 
 and the script just prints. `./demo/run_all.sh` runs all three that way in about 15 s.
 More detail is in [demo/README.md](demo/README.md).
 
-### Watch all the demos in the browser (they play themselves)
+### Watch the demos in the browser (Double Edge, they play themselves)
 
 ```bash
 python -m demo.showcase               # opens http://localhost:8765
 python -m demo.showcase --port 9000   # if 8765 is taken
 ```
 
-The page has a button for each of demos 1, 2 and 3. A click starts that demo's real race:
-the real race server, with the real bot playing over websockets, on a free port. The usual
-race page then opens and plays your side by itself, typing a fixed set of guesses one
-letter at a time, so you only watch:
+The landing page is all Double Edge. Each demo button starts the real duel server
+(`game/duel_server.py`) and the real careful bot on a free port, for one game. The duel
+page then plays your side by itself, slowly (a letter every 0.32 s, a few seconds to read
+each caption), and uses Smoke, Probe and Swap where they help, as a player would. A
+caption says what is happening and why.
 
-| button | the secret | "you" play | what you see |
-|---|---|---|---|
-| Demo 1 | AXION | TRUCE FILMY BASIN AXION | you and the bot both solve in 4: a draw |
-| Demo 2 | MACHO | SCAPA CHAMP MACHO | the buggy server's SCAPA row is outlined beside the correct colors; the bot leaves after CLOOT |
-| Demo 3 | QAJAQ | TRAIN KAPPA COCOA QAJAQ | the bot gives up after 4 guesses (no answer fits), and you win |
+| button | your word | what happens |
+|---|---|---|
+| Demo 1: a whole game | MARRY | Smoke on the SLATE opener, Probe (O: in their word, 221 → 120), Swap to HARRY when the bot has MARRY down to 5, then DOING and GROUP: you win, 23 to 4. The bot Smokes CORNY. |
+| Demo 2: a check that catches a wrong result | MACHO | the server colors with an injected bug (extra copies of a letter turn yellow). Your first guess SCAPA comes back -YY-Y on MACHO; the page's check says -YY--, outlines the row and shows the right colors. The bot's colors stop making sense, so it gives up and leaves. |
+| Demo 3: a case the bot can't handle | QAJAQ | for this demo only, any legal word may be a secret (`DuelServer(any_legal_secret=True)`). The bot knows only its vocabulary, so after 5 guesses no word it knows fits, and it leaves: you win by forfeit. |
 
-Each race page has **↻ replay** and **← all demos** links. Only one race runs at a time:
-starting a demo stops the one before it.
+The games are the same every time (the bot's word and moves are seeded). Only one game runs at
+a time. The Wordle Race demos below are still available from the command line.
 
-- Test: `test_showcase_plays_each_demo_by_itself` (one case per demo).
+- Tests: `test_showcase_double_edge_buttons_start_the_real_duel_server` (demo 1 and both play
+  buttons), `test_showcase_demo_2_server_colors_with_the_bug_and_puts_the_rules_back`,
+  `test_showcase_demo_3_accepts_qajaq_and_the_bot_gives_up`, and the page's helpers in
+  `tests/test_duel_page.py`.
 
 ### Demo 1: one working path with a visible result
 

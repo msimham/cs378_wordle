@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wordle Race: demos and Double Edge</title>
+<title>Double Edge</title>
 <style>
   :root { --bg: #121214; --panel: #1B1B1F; --border: #2A2A2E; --text: #E6E6E8;
           --muted: #9A9AA2; --green: #538D4E; --yellow: #B59F3B; --err: #F2A35E; }
@@ -36,100 +36,75 @@
 </style>
 </head>
 <body>
-<header><h1>WORDLE RACE <span style="color:var(--muted)">· demos</span></h1></header>
+<header><h1>DOUBLE EDGE <span style="color:var(--muted)">· demos and play</span></h1></header>
 <main>
-  <p class="lead">Each button starts that demo's real race on localhost: the real race server,
-    with the real bot playing over websockets. The race page then plays your side by itself,
-    typing a scripted set of guesses, so you only have to watch. Nobody is competing here, so
-    the bot's board is shown live, one row for each guess "you" make.</p>
+  <p class="lead">Each of you hides a word and hunts the other's. Turns alternate, and every
+    guess is colored on <b>both</b> words, so each guess also gives away part of your own.
+    7 guesses and a 2-minute clock each. Once per game you can also <b>Smoke</b> (hide your
+    next guess's colors on your word), <b>Probe</b> (ask whether a letter is in theirs) or
+    <b>Swap</b> (trade your word for one that fits everything they've seen).</p>
+  <h2 class="section">WATCH: DEMOS THAT PLAY THEMSELVES</h2>
+  <p class="lead">Each button starts the real duel server and the real bot on localhost. The
+    page plays your side, slowly, using the power-ups where they help, with a caption that
+    says what's happening.</p>
   <div class="cards">
     <div class="card">
-      <p class="n">DEMO 1</p><h2>One working path</h2>
-      <p>You race the bot on the same hidden word (AXION). Fewest guesses wins, and the server
-        ranks the players.</p>
-      <p class="plays">You play: <code id="plays1"></code></p>
+      <p class="n">DEMO 1</p><h2>A whole game</h2>
+      <p>You hide MARRY and play the bot from the first guess to the end: Smoke on the
+        opener, a Probe, and a Swap once the bot closes in on your word.</p>
       <button data-demo="1">Watch demo 1</button>
     </div>
     <div class="card">
-      <p class="n">DEMO 2</p><h2>A test that catches a wrong result</h2>
+      <p class="n">DEMO 2</p><h2>A check that catches a wrong result</h2>
       <p>The server colors guesses with an injected bug: extra copies of a letter also turn
-        yellow. A board with the correct colors sits beside yours, and wrong rows are outlined.</p>
-      <p class="plays">You play: <code id="plays2"></code></p>
+        yellow. The page checks every color on your word against its own copy of the rules,
+        and outlines the wrong row on the first guess.</p>
       <button data-demo="2">Watch demo 2</button>
     </div>
     <div class="card">
       <p class="n">DEMO 3</p><h2>A case the bot can't handle</h2>
-      <p>The secret QAJAQ is a legal guess but not one of the 2,315 answers. No answer fits the
-        bot's colors, so it gives up and leaves, and you win.</p>
-      <p class="plays">You play: <code id="plays3"></code></p>
+      <p>For this demo only, you may hide any legal word. You hide QAJAQ, which the bot
+        doesn't know. Soon no word it knows fits the colors, so it gives up and leaves.</p>
       <button data-demo="3">Watch demo 3</button>
     </div>
   </div>
-  <h2 class="section">DOUBLE EDGE · PLAY IT YOURSELF</h2>
-  <p class="lead">Each of you hides a word and hunts the other's. Turns alternate, and every
-    guess is colored on <b>both</b> words, so each guess also gives away part of your own.
-    7 guesses and a 2-minute clock each, 2 games per match. Once per game you can also
-    <b>Smoke</b> (hide your next guess's colors on your word), <b>Probe</b> (ask whether a
-    letter is in theirs) or <b>Swap</b> (trade your word for one that fits everything
-    they've seen).</p>
+  <h2 class="section">PLAY</h2>
   <div class="cards duel">
     <div class="card">
-      <p class="n">DEMO 4 · DOUBLE EDGE</p><h2>Power-ups, step by step</h2>
-      <p>Watch one game against the real bot that plays itself slowly. It uses <b>Smoke</b>,
-        then <b>Probe</b>, then <b>Swap</b>, and a caption explains each one as it happens.</p>
-      <button data-duel="demo">Watch demo 4</button>
-    </div>
-    <div class="card">
       <p class="n">DOUBLE EDGE</p><h2>Play the bot</h2>
-      <p>Starts the real duel server in bot mode. The careful DuelBot joins as your opponent:
-        it hunts your word while trying not to give its own away (λ = 2, picked by the D5
-        tournament), and may Smoke once. It knows a person's vocabulary, not the answer list.</p>
-      <button data-duel="bot">Play vs bot</button>
+      <p>The careful DuelBot hunts your word while trying not to give its own away (λ = 2,
+        picked by the D5 tournament), and may Smoke once. It knows a person's vocabulary,
+        not the answer list. A match is 2 games.</p>
+      <button data-play="bot">Play vs bot</button>
     </div>
     <div class="card">
       <p class="n">DOUBLE EDGE</p><h2>Play a friend</h2>
       <p>Starts the duel server for two people and takes you to its page. Your friend opens the
         same link (on one laptop: a second tab; on two laptops: start with
         <code>--host 0.0.0.0</code> and use this laptop's IP).</p>
-      <button data-duel="friend">Play vs friend</button>
+      <button data-play="friend">Play vs friend</button>
     </div>
   </div>
   <p class="err" id="err"></p>
 </main>
 <script>
-async function play(n) {
+async function start(path, label) {
   const buttons = document.querySelectorAll("button");
   buttons.forEach(b => b.disabled = true);
   document.getElementById("err").textContent = "";
   try {
-    const r = await (await fetch(`/start/${n}`, { cache: "no-store" })).json();
+    const r = await (await fetch(path, { cache: "no-store" })).json();
     if (r.error) throw new Error(r.error);
     location.href = r.url;
   } catch (e) {
-    document.getElementById("err").textContent = `Couldn't start demo ${n}: ${e.message}`;
+    document.getElementById("err").textContent = `Couldn't start ${label}: ${e.message}`;
     buttons.forEach(b => b.disabled = false);
   }
 }
-document.querySelectorAll("button[data-demo]").forEach(b => b.onclick = () => play(b.dataset.demo));
-async function duel(mode) {
-  const buttons = document.querySelectorAll("button");
-  buttons.forEach(b => b.disabled = true);
-  document.getElementById("err").textContent = "";
-  try {
-    const r = await (await fetch(`/duel/${mode}`, { cache: "no-store" })).json();
-    if (r.error) throw new Error(r.error);
-    location.href = r.url;
-  } catch (e) {
-    document.getElementById("err").textContent = `Couldn't start Double Edge: ${e.message}`;
-    buttons.forEach(b => b.disabled = false);
-  }
-}
-document.querySelectorAll("button[data-duel]").forEach(b => b.onclick = () => duel(b.dataset.duel));
-fetch("/demos.json", { cache: "no-store" }).then(r => r.json()).then(d => {
-  for (const [n, words] of Object.entries(d)) document.getElementById("plays" + n).textContent = words.join(" ").toUpperCase();
-});
-const again = new URLSearchParams(location.search).get("play");  // "replay" from a race page
-if (["1", "2", "3"].includes(again)) { history.replaceState(null, "", "/"); play(again); }
+document.querySelectorAll("button[data-demo]").forEach(b =>
+  b.onclick = () => start(`/duel/demo/${b.dataset.demo}`, `demo ${b.dataset.demo}`));
+document.querySelectorAll("button[data-play]").forEach(b =>
+  b.onclick = () => start(`/duel/${b.dataset.play}`, "Double Edge"));
 </script>
 </body>
 </html>

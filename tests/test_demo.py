@@ -252,44 +252,96 @@ def test_demo_scripts_run(script):
     assert "DEMO" in out.stdout
 
 
-@pytest.mark.parametrize("n, bot_words, places", [
-    (1, ["soare", "cloot", "annoy", "axion"], {"you": 1, "bot": 1}),  # 4 guesses each: a draw
-    (2, ["soare", "cloot"], {"you": 1, "bot": None}),                   # the bug makes the bot leave
-    (3, ["soare", "clint", "midgy", "kappa"], {"you": 1, "bot": None}),  # QAJAQ: the bot leaves
-])
-def test_showcase_plays_each_demo_by_itself(n, bot_words, places):
-    """python -m demo.showcase: a button starts the demo's real race, and the page's scripted
-    guesses (played here by a websocket client, as the page would) finish it."""
-    import json
-    import urllib.request
-
+def _showcase():
     from demo.showcase import Showcase
 
     show = Showcase("127.0.0.1", 0)
     show.serve()
     threading.Thread(target=show.http.serve_forever, daemon=True).start()
+    return show
+
+
+def _open_demo(show, n):
+    import json
+    import urllib.request
+
+    with urllib.request.urlopen(f"{show.url}/duel/demo/{n}", timeout=30) as r:
+        url = json.load(r)["url"]
+    assert url.endswith(f"&auto=1&demo={n}")
+    return f"ws://127.0.0.1:{show.current.port}"
+
+
+async def _play_as_page(ws_url, secret, guesses):
+    """Join and play `guesses` in order, as the demo page would (no power-ups needed here).
+    Returns every message received, until game_over or the bot leaves."""
+    import asyncio
+    import json
+
+    from websockets.asyncio.client import connect
+
+    got = []
+    async with connect(ws_url) as ws:
+        await ws.send(json.dumps({"type": "join", "name": "you", "bot": False}))
+        words = iter(guesses)
+        while True:
+            m = json.loads(await asyncio.wait_for(ws.recv(), 60))
+            got.append(m)
+            if m["type"] == "choose_secret":
+                await ws.send(json.dumps({"type": "secret", "word": secret}))
+            elif m["type"] == "turn" and m["to_move"] == "you":
+                await ws.send(json.dumps({"type": "guess", "word": next(words)}))
+            elif m["type"] in ("game_over", "left"):
+                return got
+
+
+def test_showcase_demo_2_server_colors_with_the_bug_and_puts_the_rules_back():
+    """Demo 2: the duel server colors with catch_bug's injected bug (the page's check catches
+    SCAPA on MACHO), the bot's colors stop making sense and it leaves, and stopping the demo
+    puts game.rules.feedback back."""
+    import asyncio
+
+    show = _showcase()
     try:
-        with urllib.request.urlopen(f"{show.url}/demos.json", timeout=5) as r:
-            words = json.load(r)[str(n)]
-        with urllib.request.urlopen(f"{show.url}/start/{n}", timeout=30) as r:
-            assert json.load(r)["url"].endswith("/?name=you&auto=1")
-        live = show.current
-        with urllib.request.urlopen(live.web_url + "/demo.json", timeout=5) as r:
-            page = json.load(r)
-        assert page["autoplay"] == words and page["demo"] == n and page["hub"] == show.url
-        replies, _ = _join_live(live, "you", *words)
-        assert replies[-1]["pattern"] == rules.WIN and len(replies) == len(words)
-        if n == 2:  # the server's colors for SCAPA are the bug's, not the real ones
-            assert replies[0]["pattern"] == catch_bug.buggy_feedback("scapa", "macho")
-        assert [w for w, _ in live.bot_live.history] == bot_words
-        got = {r["name"]: (r["place"] if r["solved"] else None) for r in live.ranking()}
-        assert got == places
+        ws = _open_demo(show, 2)
+        got = asyncio.run(_play_as_page(ws, "macho", ["scapa", "plier", "champ", "dying", "round"]))
+        scapa = next(m for m in got if m["type"] == "guessed" and m["word"] == "scapa")
+        assert scapa["patterns"]["you"] == catch_bug.buggy_feedback("scapa", "macho")
+        right = 0 * 81 + 1 * 27 + 1 * 9 + 0 * 3 + 0  # -YY--: MACHO has one A, so only one is yellow
+        assert scapa["patterns"]["you"] != right
+        assert got[-1]["type"] in ("left", "game_over")
+        if got[-1]["type"] == "game_over":
+            assert got[-1]["outcome"] == {"winner": "you", "reason": "forfeit"}
     finally:
         show.close()
     assert rules.feedback("scapa", "macho") != catch_bug.buggy_feedback("scapa", "macho")
 
 
-@pytest.mark.parametrize("mode", ["bot", "friend", "demo"])
+def test_showcase_demo_3_accepts_qajaq_and_the_bot_gives_up():
+    """Demo 3: for this demo only, a legal non-answer is a valid secret; the bot (which knows
+    only its vocabulary) runs out of words that fit, and leaves."""
+    import asyncio
+
+    show = _showcase()
+    try:
+        ws = _open_demo(show, 3)
+        got = asyncio.run(_play_as_page(ws, "qajaq", ["slate", "round", "croup", "pluck",
+                                                       "dying", "fjord", "whomp"]))
+        assert {"type": "secret_set", "word": "qajaq"} in got
+        assert not any(m["type"] == "invalid" for m in got)
+        end = got[-1]
+        assert end["type"] == "left" or end["outcome"] == {"winner": "you", "reason": "forfeit"}
+    finally:
+        show.close()
+
+
+def test_normal_duels_still_require_an_answer_as_the_secret():
+    from game.duel_server import DuelServer
+
+    assert DuelServer(0).any_legal_secret is False
+    assert "qajaq" not in rules.ANSWERS and rules.check_guess("qajaq", [], False) is None
+
+
+@pytest.mark.parametrize("mode", ["bot", "friend", "demo/1"])
 def test_showcase_double_edge_buttons_start_the_real_duel_server(mode, words, table):
     """python -m demo.showcase: a Double Edge button starts game/duel_server.py on a free port
     (bot mode starts the DuelBot), the link serves the duel page, and a match plays to the end."""
@@ -307,12 +359,13 @@ def test_showcase_double_edge_buttons_start_the_real_duel_server(mode, words, ta
     try:
         with urllib.request.urlopen(show.url, timeout=5) as r:
             hub = r.read().decode()
-        assert all(f'data-duel="{m}"' in hub for m in ("bot", "friend", "demo"))
+        assert 'data-play="bot"' in hub and 'data-play="friend"' in hub
+        assert all(f'data-demo="{n}"' in hub for n in (1, 2, 3)) and "data-race" not in hub
         with urllib.request.urlopen(f"{show.url}/duel/{mode}", timeout=30) as r:
             url = json.load(r)["url"]
         live = show.current
         # host of the hub link; demo 4 asks the page to play itself, one game against the bot
-        auto = "&auto=1" if mode == "demo" else ""
+        auto = "&auto=1&demo=1" if mode == "demo/1" else ""
         assert url == f"http://localhost:{live.port}/duel?hub={show.url}{auto}"
         with urllib.request.urlopen(url, timeout=5) as r:
             assert "DOUBLE EDGE" in r.read().decode()
@@ -322,7 +375,7 @@ def test_showcase_double_edge_buttons_start_the_real_duel_server(mode, words, ta
 
         async def play():
             me = DuelBotClient(player, name="you", seed=5)
-            if mode in ("bot", "demo"):
+            if mode in ("bot", "demo/1"):
                 return [await asyncio.wait_for(me.play(ws), 60)]
             friend = DuelBotClient(player, name="friend", seed=6)
             a = asyncio.create_task(me.play(ws))
@@ -331,8 +384,8 @@ def test_showcase_double_edge_buttons_start_the_real_duel_server(mode, words, ta
 
         for res in asyncio.run(play()):
             assert res.invalid == [] and res.match is not None
-            assert len(res.games) == (1 if mode == "demo" else DUEL_GAMES)
-            if mode in ("bot", "demo"):
+            assert len(res.games) == (1 if mode == "demo/1" else DUEL_GAMES)
+            if mode in ("bot", "demo/1"):
                 assert "bot" in res.games[0].players
     finally:
         show.close()
