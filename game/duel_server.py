@@ -122,10 +122,14 @@ class DuelServer:
     async def _message(self, ws, pid, msg):
         kind = msg.get("type") if isinstance(msg, dict) else None
         word = msg.get("word") if isinstance(msg, dict) else None
-        if kind in ("secret", "guess") and isinstance(word, str):
+        if kind in ("secret", "guess", "swap") and isinstance(word, str):
             if kind == "secret":
                 return await self._secret(ws, pid, word)
-            return await self._guess(ws, pid, word)
+            return await self._move(ws, pid, kind, word)
+        if kind == "smoke":
+            return await self._move(ws, pid, kind, None)
+        if kind == "probe" and isinstance(msg.get("letter"), str):
+            return await self._move(ws, pid, kind, msg["letter"])
         await self._send(ws, {"type": "invalid", "reason": "unknown message type"})
 
     async def _leave(self, pid):
@@ -187,26 +191,68 @@ class DuelServer:
         await self._broadcast({"type": "turn", "to_move": self.duel.to_move,
                                "clocks": self.duel.clocks(t)})
 
-    async def _guess(self, ws, pid, word):
+    def _ws(self, name):
+        return self.conns.get(next(p for p, n in self.names.items() if n == name))
+
+    async def _to(self, name, msg):
+        ws = self._ws(name)
+        if ws is not None:
+            with contextlib.suppress(ConnectionClosed):
+                await self._send(ws, msg)
+
+    async def _move(self, ws, pid, kind, arg):
+        """A guess or a power-up from the player on `ws`."""
         if self.phase != "playing":
             return await self._send(ws, {"type": "invalid", "reason": "not your turn"})
         t = self.clock() - self.game_t0
         name = self.names[pid]
         try:
-            result = self.duel.guess(name, word, t)
+            turn_used = await getattr(self, f"_do_{kind}")(ws, name, arg, t)
         except DuelError as e:
             await self._send(ws, {"type": "invalid", "reason": str(e)})
-        else:
-            if not result.legal:
-                return await self._send(ws, {"type": "invalid", "reason": result.reason})
-            await self._broadcast({
-                "type": "guessed", "by": name, "word": rules.normalize(word),
-                "patterns": result.patterns, "smoked": False,
-                "public_candidates": {n: self.duel.public_candidates(n) for n in self.names.values()}})
-            if not self.duel.done(t):
-                return await self._turn(t)
+            turn_used = False
         if self.duel.done(t):
             await self._end_game()
+        elif turn_used:
+            await self._turn(t)
+
+    async def _do_guess(self, ws, name, word, t):
+        result = self.duel.guess(name, word, t)
+        if not result.legal:
+            await self._send(ws, {"type": "invalid", "reason": result.reason})
+            return False
+        word = rules.normalize(word)
+        counts = {n: self.duel.public_candidates(n) for n in self.names.values()}
+        for viewer in self.names.values():  # a smoked pattern is hidden from the opponent only
+            patterns = dict(result.patterns)
+            if result.smoked and viewer != name:
+                patterns[name] = None
+            await self._to(viewer, {"type": "guessed", "by": name, "word": word,
+                                    "patterns": patterns, "smoked": result.smoked,
+                                    "public_candidates": counts})
+        return True
+
+    async def _do_smoke(self, ws, name, _, t):
+        self.duel.smoke(name, t)
+        await self._send(ws, {"type": "smoke_set"})  # the opponent learns it with the guess
+        return False
+
+    async def _do_probe(self, ws, name, letter, t):
+        present = self.duel.probe(name, letter, t)
+        letter = letter.strip().lower()
+        await self._broadcast({"type": "probed", "by": name, "letter": letter})
+        await self._send(ws, {"type": "probe_result", "letter": letter, "present": present})
+        return True
+
+    async def _do_swap(self, ws, name, word, t):
+        reason = self.duel.swap(name, word, t)
+        if reason is not None:
+            await self._send(ws, {"type": "invalid", "reason": reason})
+            return False
+        self.secrets[name] = self.duel.secret(name)
+        await self._send(ws, {"type": "secret_set", "word": self.secrets[name]})
+        await self._broadcast({"type": "swapped", "by": name})
+        return True
 
     async def _end_game(self):
         t = self.clock() - self.game_t0

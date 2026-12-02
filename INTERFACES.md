@@ -140,7 +140,7 @@ players see both patterns.
 No networking. Tests drive it with fake clocks, like `Race`.
 
 ```python
-class DuelError(Exception): ...   # unknown player, not your turn, game over
+class DuelError(Exception): ...   # unknown player, not your turn, game over, power-up used, not a letter
 
 @dataclass(frozen=True)
 class DuelGuessResult:
@@ -149,12 +149,18 @@ class DuelGuessResult:
     guesses_used: int                 # this player's counted guesses (unchanged by a rejected word)
     solved: bool                      # all green on the opponent's secret
     reason: str | None = None         # why the word was rejected
+    smoked: bool = False              # the pattern on the guesser's own word is hidden
 
 @dataclass(frozen=True)
-class Turn:
+class Turn:                           # the core sees everything; shown() is what the opponent saw
     player_id: str
-    word: str
-    patterns: dict[str, int]          # secret owner -> pattern (phase 2 adds smoked: None for the opponent)
+    word: str | None                  # the guess; None for a probe or swap
+    patterns: dict[str, int]          # secret owner -> pattern (both, even when smoked); {} for probe/swap
+    kind: str = "guess"               # "guess" | "probe" | "swap"
+    smoked: bool = False
+    letter: str | None = None         # probe only
+    present: bool | None = None       # probe only
+    def shown(self, owner: str) -> int | None: ...  # pattern on owner's word as shown, None if not
 
 @dataclass(frozen=True)
 class Outcome:
@@ -166,8 +172,14 @@ class Duel:
                  clock_seconds: float = 120, bots: Iterable[str] = (),
                  bot_move_seconds: float = 15): ...
     to_move: str                                      # read-only
-    turns: list[Turn]                                 # read-only copy, legal guesses only
+    turns: list[Turn]                                 # read-only copy: guesses, probes, swaps
     def guess(self, player_id: str, word: str, t: float) -> DuelGuessResult: ...
+    def smoke(self, player_id: str, t: float) -> None: ...         # R7; not a turn
+    def probe(self, player_id: str, letter: str, t: float) -> bool: ...  # R7; uses the turn
+    def swap(self, player_id: str, word: str, t: float) -> str | None: ...  # R7; None or why refused
+    def swap_options(self, player_id: str) -> list[str]: ...       # answers a swap could pick now
+    def powers_left(self, player_id: str) -> list[str]: ...        # of "smoke", "probe", "swap"
+    def secret(self, player_id: str) -> str: ...                   # current (after any swap)
     def drop(self, player_id: str, t: float) -> None: ...      # the other player wins, "forfeit"
     def clocks(self, t: float) -> dict[str, float]: ...        # seconds left per player
     def public_candidates(self, owner: str) -> int: ...       # design R8
@@ -190,7 +202,20 @@ class Duel:
   clock is charged: if it was the leaver's turn and they are a person, up to `t`. The other
   player's clock keeps what it had at the start of their turn. A bot is charged only per guess.
 - `public_candidates(owner)` = how many of `rules.ANSWERS` give the shown pattern for every
-  guess in `turns`. It uses `game.rules` only, never `bot/`.
+  guess in `turns` (`Turn.shown`: a smoked pattern on the smoker's own word isn't shown, and
+  probe answers never count). It uses `game.rules` only, never `bot/`.
+- **Power-ups** (design R7), each once per game per player; using one twice raises
+  `DuelError("power-up used")`. All three need it to be your turn.
+  - `smoke` is not a turn: no clock charge, you are still to move. Your next guess is
+    smoked (`DuelGuessResult.smoked`, `Turn.smoked`).
+  - `probe(letter)` (one letter a-z, else `DuelError("not a letter")`) and `swap(word)` use
+    the turn but not a guess, and are charged and can flag exactly like a guess.
+  - `swap(word)` returns a reason and changes nothing unless `word` is an answer, isn't
+    your current word, gives the shown pattern for every guess the opponent saw on your
+    word, and agrees with every probe answer the opponent got.
+- **Sitting out:** a player who has used all their guesses is skipped; the other keeps
+  moving until they have used theirs too, and then the defend rule decides.
+- Guesses count only `kind == "guess"` turns (for the 7-guess limit, `speed` and defend).
 - Score (design R9):
   - `win`: 10 to the winner (solved, defended, flag or forfeit).
   - `speed`: winner only, 2 × unused guesses.
@@ -253,6 +278,9 @@ Client to server:
 {"type": "join",   "name": "alice", "bot": false}
 {"type": "secret", "word": "crane"}
 {"type": "guess",  "word": "moist"}
+{"type": "smoke"}
+{"type": "probe",  "letter": "e"}
+{"type": "swap",   "word": "crave"}
 ```
 
 Server to client:
@@ -264,8 +292,12 @@ Server to client:
 | `{"type": "secret_set", "word": "crane"}` | the chooser only | after a valid `secret` (an answer from the 2,315) |
 | `{"type": "start", "game": 1, "players": ["alice", "bob"], "first": "alice"}` | both | when both secrets are set; `t = 0` |
 | `{"type": "turn", "to_move": "alice", "clocks": {"alice": 120.0, "bob": 120.0}}` | both | after `start` and after every legal guess that doesn't end the game |
-| `{"type": "guessed", "by": "alice", "word": "moist", "patterns": {"alice": 0, "bob": 0}, "smoked": false, "public_candidates": {"alice": 448, "bob": 448}}` | both | after a legal guess |
-| `{"type": "invalid", "reason": "not in word list"}` | the sender only | a rejected `secret` or `guess`. Rejected guesses use `rules.check_guess` reasons; also `"not your turn"`, `"not an answer"`, `"game over"`. |
+| `{"type": "guessed", "by": "alice", "word": "moist", "patterns": {"alice": 0, "bob": 0}, "smoked": false, "public_candidates": {"alice": 448, "bob": 448}}` | both | after a legal guess. If `smoked`, the opponent's copy has `null` for the guesser's own pattern; the guesser's copy has both. |
+| `{"type": "smoke_set"}` | the smoker only | after a valid `smoke` (the opponent learns of it with the guess) |
+| `{"type": "probed", "by": "alice", "letter": "e"}` | both | after a valid `probe`; then `turn` |
+| `{"type": "probe_result", "letter": "e", "present": true}` | the prober only | right after `probed` |
+| `{"type": "swapped", "by": "alice"}` | both | after a valid `swap` (the swapper first gets `secret_set` with the new word); then `turn` |
+| `{"type": "invalid", "reason": "not in word list"}` | the sender only | a rejected `secret`, `guess` or power-up. Rejected guesses use `rules.check_guess` reasons; also `"not your turn"`, `"not an answer"`, `"game over"`, `"power-up used"`, `"not a letter"`, and the swap reasons from `Duel.swap`. |
 | `{"type": "game_over", "game": 1, "secrets": {...}, "outcome": {"winner": "alice", "reason": "solved"}, "score": {...}}` | both | when the game ends |
 | `{"type": "results", "match": {"alice": 23, "bob": 5}}` | both | after the last game; then the server closes both connections |
 | `{"type": "left", "name": "bob"}` | the other | a mid-game disconnect (a forfeit) |
@@ -274,7 +306,9 @@ Server to client:
 - A player who sends no `secret` before `seconds_left` runs out gets
   `rules.pick_secret(seed)`, and the server sends them `secret_set` with that word.
 - **Leak rule:** a player's own secret appears only in `secret_set`. The opponent's secret
-  appears only in `game_over`. Nothing else ever carries a secret.
+  appears only in `game_over` (after a swap, the current one). Nothing else ever carries a
+  secret. One deliberate exception: `probe_result` tells the prober one fact about the
+  opponent's secret that the public patterns don't, and goes to the prober only.
 
 **Command:** `python -m game.duel_server --seed S --opponent friend|bot [--bot-style plain|careful] [--games 4] [--max-guesses 7] [--clock 120] [--bot-move-seconds 15] [--host 0.0.0.0] [--port 8765]`.
 The same port serves the page at `/duel`. `DuelServer(seed, opponent="friend",

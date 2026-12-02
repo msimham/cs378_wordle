@@ -544,3 +544,119 @@ def test_process_request_duel_page_and_websocket_passthrough():
         assert status == 200 and body == PAGE.read_bytes()
     else:
         assert status == 404
+
+
+# power-ups (design R7) ----------------------------------------------------------------------
+
+async def started(url, clock, a_word="crane", b_word="whelp"):
+    alice, bob = await join_both(url)
+    await pick_secrets(clock, alice, bob, a_word, b_word)
+    return alice, bob
+
+
+def test_smoke_hides_the_pattern_from_the_opponent_only():
+    async def main():
+        clock = FakeClock()
+        async with make_server(clock).serving(host="localhost", port=0) as url:
+            alice, bob = await started(url, clock)
+            clock.at(2)
+            await alice.send(type="smoke")
+            assert await alice.recv() == {"type": "smoke_set"}
+            await bob.quiet()  # bob learns of the smoke only with the guess
+            await guess(clock, alice, "slate", 10)
+            mine, theirs = await both_see_guess(alice, bob)
+            assert mine["smoked"] and theirs["smoked"]
+            assert mine["patterns"] == {"alice": rules.feedback("slate", "crane"),
+                                        "bob": rules.feedback("slate", "whelp")}
+            assert theirs["patterns"] == {"alice": None, "bob": rules.feedback("slate", "whelp")}
+            assert mine["public_candidates"] == theirs["public_candidates"]
+            assert theirs["public_candidates"]["alice"] == len(rules.ANSWERS)
+            await guess(clock, bob, "moist", 20)
+            assert not (await both_see_guess(alice, bob))[0]["smoked"]  # only one guess
+            clock.at(21)
+            await alice.send(type="smoke")
+            assert await alice.recv() == {"type": "invalid", "reason": "power-up used"}
+            await bob.quiet()
+            await alice.close(); await bob.close()
+
+    run(main())
+
+
+def test_a_smoked_guess_tells_the_opponent_nothing_about_your_word():
+    """Leak invariant (design I.2): bob's view is the same for two alice secrets that differ
+    only on the smoked guess."""
+    f = rules.feedback
+    alt = next(w for w in rules.ANSWERS
+               if f("moist", w) == f("moist", "crane") and f("slate", w) != f("slate", "crane"))
+
+    async def play(a_word):
+        clock = FakeClock()
+        async with make_server(clock).serving(host="localhost", port=0) as url:
+            alice, bob = await started(url, clock, a_word, "whelp")
+            await guess(clock, alice, "moist", 5)
+            await both_see_guess(alice, bob)
+            await guess(clock, bob, "dough", 9)
+            await both_see_guess(alice, bob)
+            clock.at(10)
+            await alice.send(type="smoke")
+            await alice.recv()
+            await guess(clock, alice, "slate", 12)
+            await both_see_guess(alice, bob)
+            view = [m for m in bob.log if m["type"] != "secret_set"]
+            await alice.close(); await bob.close()
+            return view
+
+    assert run(play("crane")) == run(play(alt))
+
+
+def test_probe_result_goes_to_the_prober_only():
+    async def main():
+        clock = FakeClock()
+        async with make_server(clock).serving(host="localhost", port=0) as url:
+            alice, bob = await started(url, clock)
+            clock.at(4)
+            await alice.send(type="probe", letter="E")
+            a = await alice.until("turn")
+            b = await bob.until("turn")
+            assert {"type": "probed", "by": "alice", "letter": "e"} in a
+            assert {"type": "probe_result", "letter": "e", "present": True} in a
+            assert [m["type"] for m in b] == ["probed", "turn"]
+            assert b[-1]["to_move"] == "bob" and b[-1]["clocks"]["alice"] == pytest.approx(116)
+            clock.at(5)
+            await bob.send(type="probe", letter="1")
+            assert await bob.recv() == {"type": "invalid", "reason": "not a letter"}
+            await alice.quiet()
+            await alice.close(); await bob.close()
+
+    run(main())
+
+
+def test_swap_tells_only_the_swapper_the_new_word():
+    async def main():
+        clock = FakeClock()
+        async with make_server(clock).serving(host="localhost", port=0) as url:
+            alice, bob = await started(url, clock)
+            await guess(clock, alice, "moist", 5)
+            await both_see_guess(alice, bob)
+            await guess(clock, bob, "slate", 9)
+            await both_see_guess(alice, bob)
+            clock.at(10)
+            await alice.send(type="swap", word="crown")  # SLATE on CROWN isn't --G-G
+            assert await alice.recv() == {"type": "invalid",
+                                          "reason": "doesn't fit the colors they've seen"}
+            await bob.quiet()
+            await alice.send(type="swap", word="grace")
+            a = await alice.until("turn")
+            b = await bob.until("turn")
+            assert {"type": "secret_set", "word": "grace"} in a
+            assert [m["type"] for m in b] == ["swapped", "turn"] and b[0]["by"] == "alice"
+            await guess(clock, bob, "grace", 20)
+            await asyncio.gather(alice.until("game_over"), bob.until("game_over"))
+            over = bob.log[-1]
+            assert over["outcome"] == {"winner": "bob", "reason": "solved"}
+            assert over["secrets"] == {"alice": "grace", "bob": "whelp"}
+            leak_check(bob.log, "whelp", "grace")
+            leak_check(bob.log, "whelp", "crane")
+            await alice.close(); await bob.close()
+
+    run(main())

@@ -15,6 +15,12 @@ compares every guess result, `outcome`, `public_candidates` and `score`.
 Clock rules (INTERFACES.md §4): a guess is too late when the time it uses (a person: time
 since their turn began; a bot: bot_move_seconds) is at least the time left. A too-late guess
 raises DuelError and the mover loses ("flag"). Leaving is a "forfeit" and scores like a flag.
+
+Power-ups (design R7, once each per game): Smoke is not a turn and hides the smoker's next
+guess on their own word (not counted in public candidates). Probe and Swap use the turn but
+not a guess, and are charged like a guess. A swap must keep every pattern the opponent saw
+on the swapper's word, and every probe answer they got; a refused swap changes nothing. A
+player with no guesses left sits out.
 """
 
 from __future__ import annotations
@@ -33,15 +39,18 @@ from bot.wordlists import WordLists
 SOLVED = 242
 REASONS = ("solved", "defended", "flag", "forfeit", "draw")
 #: rule edges each check run must reach at least once
-EDGES = ("flag at exactly 0", "bot ran out", "late guess refused", "full length")
+EDGES = ("flag at exactly 0", "bot ran out", "late guess refused", "full length",
+         "smoked guess", "probe", "swap", "swap refused", "swap blocked by a probe",
+         "power-up reused", "sat out")
+POWERS = ("smoke", "probe", "swap")
 
 
 @dataclass(frozen=True)
 class Attempt:
     player: str
-    word: str  # "" for a drop
+    word: str  # "" for a drop or smoke; the letter for a probe; the new secret for a swap
     t: float
-    kind: str = "guess"  # "guess" | "drop"
+    kind: str = "guess"  # "guess" | "drop" | "smoke" | "probe" | "swap"
 
 
 @dataclass(frozen=True)
@@ -62,9 +71,12 @@ class DuelSpec:
 class Step:
     """What the reference expects for one attempt."""
     kind: str  # "guess" (legal) | "rejected" | "not_your_turn" | "late" | "dropped"
+    #          | "smoked" | "probed" | "swapped" | "swap_refused" | "power_used" | "bad_letter"
     patterns: dict[str, int] | None = None
     guesses_used: int | None = None
     solved: bool = False
+    smoked: bool = False
+    present: bool | None = None  # probe answer
 
 
 class RefDuel:
@@ -75,7 +87,11 @@ class RefDuel:
         self.words = words
         self.matrix = matrix
         self.players = list(spec.secrets)
-        self.col = {p: words.answers.index(s) for p, s in spec.secrets.items()}
+        self.col = {p: words.answers.index(s) for p, s in spec.secrets.items()}  # current secret
+        self.used_powers: dict[str, set[str]] = {p: set() for p in self.players}
+        self.armed: set[str] = set()
+        self.probes: list[tuple[str, str, bool]] = []  # (prober, letter, present)
+        self.letters = np.array([[ord(c) - 97 for c in w] for w in words.answers], dtype=np.int8)
         self.legal = set(words.guesses)
         self.to_move = spec.first
         self.used = dict.fromkeys(self.players, 0)
@@ -112,8 +128,45 @@ class RefDuel:
         self.left[p] = 0.0
         self.winner, self.reason = self.other(p), "flag"
 
+    def secret(self, p: str) -> str:
+        return self.words.answers[self.col[p]]
+
+    def _pass(self, p: str, t: float) -> None:
+        o = self.other(p)
+        if self.used[o] < self.spec.max_guesses:
+            self.to_move = o
+        else:
+            self.edges["sat out"] += 1
+            self.to_move = p
+        self.turn_start = t
+
+    def _charge(self, p: str, t: float) -> bool:
+        """Charge a counted move; False if a bot ran out (it flags)."""
+        if p in self.spec.bots and self.spec.bot_move_seconds >= self.left[p]:
+            self.edges["bot ran out"] += 1
+            self._flag(p)
+            return False
+        self.left[p] -= self.spec.bot_move_seconds if p in self.spec.bots else t - self.turn_start
+        return True
+
+    def has_letter(self, cols: np.ndarray, letter: str) -> np.ndarray:
+        return (self.letters[cols] == ord(letter) - 97).any(axis=1)
+
+    def swap_fit(self, p: str) -> tuple[np.ndarray, np.ndarray]:
+        """(fits the colors the opponent saw, also fits their probes) over all answer columns."""
+        colors = self.shown[p].copy()
+        probes = colors.copy()
+        cols = np.arange(len(self.words.answers))
+        for prober, letter, present in self.probes:
+            if prober != p:
+                probes &= self.has_letter(cols, letter) == present
+        colors[self.col[p]] = probes[self.col[p]] = False
+        return colors, probes
+
     def attempt(self, a: Attempt) -> Step:
         self.advance(a.t)
+        if a.kind in ("smoke", "probe", "swap"):
+            return self._power(a)
         if a.kind == "drop":
             if self.over:
                 raise RuntimeError("drop after the game ended (generator bug)")
@@ -136,8 +189,13 @@ class RefDuel:
             return Step("late")
         row = self.words.row_of(a.word)
         pats = {q: int(self.matrix[row, self.col[q]]) for q in self.players}
+        smoked = p in self.armed
+        self.armed.discard(p)
+        if smoked:
+            self.edges["smoked guess"] += 1
         for q in self.players:
-            self.shown[q] &= self.matrix[row] == pats[q]
+            if not (smoked and q == p):  # a smoked pattern on your own word isn't shown
+                self.shown[q] &= self.matrix[row] == pats[q]
         charge = self.spec.bot_move_seconds if p in self.spec.bots else a.t - self.turn_start
         self.left[p] -= charge
         self.used[p] += 1
@@ -152,8 +210,48 @@ class RefDuel:
                 self.winner = p if mine > theirs else o
                 self.reason = "defended"
         else:
-            self.to_move, self.turn_start = o, a.t
-        return Step("guess", pats, self.used[p], solved)
+            self._pass(p, a.t)
+        return Step("guess", pats, self.used[p], solved, smoked=smoked)
+
+    def _power(self, a: Attempt) -> Step:
+        p = a.player
+        if self.over:
+            self.edges["late guess refused"] += 1
+            return Step("late")
+        if p != self.to_move:
+            return Step("not_your_turn")
+        if a.kind == "probe" and not (len(a.word) == 1 and "a" <= a.word <= "z"):
+            return Step("bad_letter")
+        if a.kind in self.used_powers[p]:
+            self.edges["power-up reused"] += 1
+            return Step("power_used")
+        if a.kind == "smoke":
+            self.used_powers[p].add("smoke")
+            self.armed.add(p)
+            return Step("smoked")
+        if a.kind == "swap":
+            try:
+                new = self.words.answers.index(a.word)
+            except ValueError:
+                new = None
+            colors, probes = self.swap_fit(p)
+            if new is None or not probes[new]:
+                self.edges["swap refused"] += 1
+                if new is not None and colors[new]:
+                    self.edges["swap blocked by a probe"] += 1
+                return Step("swap_refused")
+        if not self._charge(p, a.t):
+            return Step("late")
+        self.used_powers[p].add(a.kind)
+        self.edges[a.kind] += 1
+        if a.kind == "probe":
+            present = a.word in self.secret(self.other(p))
+            self.probes.append((p, a.word, present))
+            self._pass(p, a.t)
+            return Step("probed", present=present)
+        self.col[p] = new
+        self._pass(p, a.t)
+        return Step("swapped")
 
     def public_candidates(self, owner: str) -> int:
         return int(self.shown[owner].sum())
@@ -240,18 +338,54 @@ def generate(seed: int, words: WordLists, matrix: np.ndarray) -> GeneratedDuel:
         if ft is not None:
             think = min(think, (ft - t) / 2)  # flags only where flag_turn says
         t += think
+        power = _power_attempt(rng, ref, mover, t, words)
+        if power is not None:
+            for a in power:
+                attempts.append(a)
+                ref.attempt(a)
+            if ref.over or ref.to_move != mover:
+                continue  # the probe or swap used the turn (or the game ended)
         if turn == attack_turn:
-            word = spec.secrets[other]
+            word = ref.secret(other)
         elif rng.random() < 0.05:
-            word = spec.secrets[mover]  # all green on your own word: not a win
+            word = ref.secret(mover)  # all green on your own word: not a win
         else:
             word = rng.choice(words.guesses)
-            while word == spec.secrets[other]:
+            while word == ref.secret(other):
                 word = rng.choice(words.guesses)
         a = Attempt(mover, word, t)
         attempts.append(a)
         ref.attempt(a)
     return GeneratedDuel(spec, tuple(attempts), t)
+
+
+def _power_attempt(rng: random.Random, ref: RefDuel, mover: str, t: float,
+                   words: WordLists) -> list[Attempt] | None:
+    """Sometimes a power-up before (smoke) or instead of (probe, swap) the mover's guess."""
+    r = rng.random()
+    if r < 0.12:
+        out = [Attempt(mover, "", t, "smoke")]
+        if rng.random() < 0.15:
+            out.append(Attempt(mover, "", t, "smoke"))  # used twice: refused
+        return out
+    if r < 0.22:
+        letter = rng.choice("eeaarrsstoilncdz") if rng.random() < 0.93 else rng.choice(("1", "ab"))
+        return [Attempt(mover, letter, t, "probe")]
+    if r < 0.32:
+        colors, probes = ref.swap_fit(mover)
+        blocked = np.flatnonzero(colors & ~probes)
+        fits = np.flatnonzero(probes)
+        pick = rng.random()
+        if pick < 0.4 and len(fits):
+            word = words.answers[int(rng.choice(list(fits)))]
+        elif pick < 0.7 and len(blocked):
+            word = words.answers[int(rng.choice(list(blocked)))]
+        elif pick < 0.8:
+            word = "qajaq"  # a legal guess but not an answer
+        else:
+            word = rng.choice(words.answers)
+        return [Attempt(mover, word, t, "swap")]
+    return None
 
 
 # ------------------------------------------------------------------ the comparison
@@ -285,20 +419,38 @@ def _play_one(g: GeneratedDuel, duel_cls: Callable, duel_error: type[BaseExcepti
         if exp.kind == "dropped":
             duel.drop(a.player, a.t)
             continue
-        if exp.kind in ("not_your_turn", "late"):
+        call = {"guess": lambda: duel.guess(a.player, a.word, a.t),
+                "smoke": lambda: duel.smoke(a.player, a.t),
+                "probe": lambda: duel.probe(a.player, a.word, a.t),
+                "swap": lambda: duel.swap(a.player, a.word, a.t)}[a.kind]
+        if exp.kind in ("not_your_turn", "late", "power_used", "bad_letter"):
             try:
-                r = duel.guess(a.player, a.word, a.t)
+                r = call()
                 bad.append(f"{where}: expected DuelError ({exp.kind}), got {r}")
             except duel_error:
                 pass
+            continue
+        if a.kind != "guess":
+            r = call()
+            if exp.kind == "probed" and r is not exp.present:
+                bad.append(f"{where}: probe answered {r}, expected {exp.present}")
+            if exp.kind == "swapped" and r is not None:
+                bad.append(f"{where}: swap refused ({r}), expected it to be accepted")
+            if exp.kind == "swap_refused" and r is None:
+                bad.append(f"{where}: swap accepted, expected it to be refused")
+            if exp.kind == "smoked" and r is not None:
+                bad.append(f"{where}: smoke returned {r}, expected None")
+            if not ref.over and duel.to_move != ref.to_move:
+                bad.append(f"{where}: to_move {duel.to_move}, expected {ref.to_move}")
             continue
         r = duel.guess(a.player, a.word, a.t)
         if exp.kind == "rejected":
             if r.legal or r.guesses_used != exp.guesses_used:
                 bad.append(f"{where}: expected rejected with {exp.guesses_used} used, got {r}")
             continue
-        got = (r.legal, dict(r.patterns or {}), r.guesses_used, r.solved)
-        want = (True, exp.patterns, exp.guesses_used, exp.solved)
+        got = (r.legal, dict(r.patterns or {}), r.guesses_used, r.solved,
+               bool(getattr(r, "smoked", False)))
+        want = (True, exp.patterns, exp.guesses_used, exp.solved, exp.smoked)
         if got != want:
             bad.append(f"{where}: expected {want}, got {got}")
         if not ref.over and duel.to_move != ref.to_move:
@@ -317,6 +469,9 @@ def _play_one(g: GeneratedDuel, duel_cls: Callable, duel_error: type[BaseExcepti
                        f"got {duel.public_candidates(p)}")
     if duel.score(t) != ref.score():
         bad.append(f"score: expected {ref.score()}, got {duel.score(t)}")
+    for p in ref.players:
+        if duel.secret(p) != ref.secret(p):
+            bad.append(f"secret({p}) after swaps: expected {ref.secret(p)}, got {duel.secret(p)}")
     return ref, bad
 
 

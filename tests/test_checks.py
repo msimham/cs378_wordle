@@ -92,9 +92,9 @@ class DuelError(Exception):
 
 
 class _Result:
-    def __init__(self, legal, patterns, guesses_used, solved, reason=None):
+    def __init__(self, legal, patterns, guesses_used, solved, reason=None, smoked=False):
         self.legal, self.patterns, self.guesses_used = legal, patterns, guesses_used
-        self.solved, self.reason = solved, reason
+        self.solved, self.reason, self.smoked = solved, reason, smoked
 
 
 class _Outcome:
@@ -110,6 +110,10 @@ class StandInDuel:
     defend_more_wins = True  # the mutants flip these
     zero_is_out = True
     bots_run_out = True
+    smoke_hides = True
+    swap_checks_probes = True
+    probe_is_a_guess = False
+    sit_out = True
 
     def __init__(self, secrets, first, *, max_guesses=7, clock_seconds=120, bots=(),
                  bot_move_seconds=20):
@@ -124,8 +128,75 @@ class StandInDuel:
         self.left = dict.fromkeys(self.order, float(clock_seconds))
         self.used = dict.fromkeys(self.order, 0)
         self.since = 0.0
-        self.turns = []
+        self.turns = []  # (word, patterns, hidden owner or None)
         self.result = None  # (winner, reason)
+        self.powers = {p: set() for p in self.order}
+        self.armed = set()
+        self.probes = []  # (prober, letter, present)
+
+    def secret(self, p):
+        return self.secrets[p]
+
+    def _mover(self, player_id, t):
+        self._tick(t)
+        if self.result is not None:
+            raise DuelError("game over")
+        if player_id != self.to_move:
+            raise DuelError("not your turn")
+
+    def _counted(self, player_id, t):
+        if self.bots_run_out and player_id in self.bots and self.bms >= self.left[player_id]:
+            self.left[player_id] = 0.0
+            self.result = (self._other(player_id), "flag")
+            raise DuelError("game over")
+        self.left[player_id] -= self.bms if player_id in self.bots else t - self.since
+
+    def _next(self, player_id, t):
+        other = self._other(player_id)
+        sits = self.sit_out and self.used[other] >= self.max
+        self.to_move, self.since = (player_id if sits else other), t
+
+    def smoke(self, player_id, t):
+        self._mover(player_id, t)
+        if "smoke" in self.powers[player_id]:
+            raise DuelError("power-up used")
+        self.powers[player_id].add("smoke")
+        self.armed.add(player_id)
+
+    def probe(self, player_id, letter, t):
+        self._mover(player_id, t)
+        if not (isinstance(letter, str) and len(letter) == 1 and letter.isascii()
+                and letter.isalpha()):
+            raise DuelError("not a letter")
+        if "probe" in self.powers[player_id]:
+            raise DuelError("power-up used")
+        self._counted(player_id, t)
+        self.powers[player_id].add("probe")
+        present = letter.lower() in self.secrets[self._other(player_id)]
+        self.probes.append((player_id, letter.lower(), present))
+        if self.probe_is_a_guess:
+            self.used[player_id] += 1
+        self._next(player_id, t)
+        return present
+
+    def swap(self, player_id, word, t):
+        self._mover(player_id, t)
+        if "swap" in self.powers[player_id]:
+            raise DuelError("power-up used")
+        fb = self._rules.feedback
+        if word not in self._rules.ANSWERS or word == self.secrets[player_id]:
+            return "no"
+        for w, pats, hidden in self.turns:
+            if hidden != player_id and fb(w, word) != pats[player_id]:
+                return "colors"
+        for prober, letter, present in self.probes:
+            if self.swap_checks_probes and prober != player_id and (letter in word) != present:
+                return "probe"
+        self._counted(player_id, t)
+        self.powers[player_id].add("swap")
+        self.secrets[player_id] = word
+        self._next(player_id, t)
+        return None
 
     def _other(self, p):
         return self.order[1 - self.order.index(p)]
@@ -147,13 +218,11 @@ class StandInDuel:
         why = self._rules.check_guess(word, [], hard=False)
         if why is not None:
             return _Result(False, None, self.used[player_id], False, why)
-        if self.bots_run_out and player_id in self.bots and self.bms >= self.left[player_id]:
-            self.left[player_id] = 0.0
-            self.result = (self._other(player_id), "flag")
-            raise DuelError("game over")
+        self._counted(player_id, t)
         pats = {q: self._rules.feedback(word, s) for q, s in self.secrets.items()}
-        self.turns.append((word, pats))
-        self.left[player_id] -= self.bms if player_id in self.bots else t - self.since
+        smoked = player_id in self.armed
+        self.armed.discard(player_id)
+        self.turns.append((word, pats, player_id if smoked and self.smoke_hides else None))
         self.used[player_id] += 1
         other = self._other(player_id)
         solved = pats[other] == self._rules.WIN
@@ -167,8 +236,8 @@ class StandInDuel:
                 more = self.order[0] if a > b else self.order[1]
                 self.result = (more if self.defend_more_wins else self._other(more), "defended")
         else:
-            self.to_move, self.since = other, t
-        return _Result(True, pats, self.used[player_id], solved)
+            self._next(player_id, t)
+        return _Result(True, pats, self.used[player_id], solved, smoked=smoked)
 
     def drop(self, player_id, t):
         self._tick(t)
@@ -179,7 +248,7 @@ class StandInDuel:
         self.result = (self._other(player_id), "forfeit")
 
     def public_candidates(self, owner):
-        shown = [(w, p[owner]) for w, p in self.turns]
+        shown = [(w, p[owner]) for w, p, hidden in self.turns if hidden != owner]
         fb = self._rules.feedback
         return sum(all(fb(w, a) == p for w, p in shown) for a in self._rules.ANSWERS)
 
@@ -222,6 +291,30 @@ class BotsNeverRunOutDuel(StandInDuel):
     bots_run_out = False
 
 
+class SmokeCountsDuel(StandInDuel):
+    """Mutant: a smoked pattern still counts in public candidates (Smoke hides nothing)."""
+
+    smoke_hides = False
+
+
+class SwapIgnoresProbesDuel(StandInDuel):
+    """Mutant: a swap can make the opponent's probe answer false (design §I.10)."""
+
+    swap_checks_probes = False
+
+
+class ProbeIsAGuessDuel(StandInDuel):
+    """Mutant: a probe uses up a guess, not only the turn."""
+
+    probe_is_a_guess = True
+
+
+class NoSitOutDuel(StandInDuel):
+    """Mutant: turns always alternate, even to a player with no guesses left."""
+
+    sit_out = False
+
+
 def test_ref_duel_agrees_with_a_correct_duel_and_covers_every_outcome(words, table):
     r = ref_duel.check(StandInDuel, DuelError, games=150, words=words, table=table)
     assert r.mismatches == []
@@ -233,8 +326,9 @@ def test_ref_duel_catches_defend_compared_the_wrong_way(words, table):
     assert not r.ok and any("outcome" in m or "score" in m for m in r.mismatches)
 
 
-@pytest.mark.parametrize("mutant", [ZeroIsNotOutDuel, BotsNeverRunOutDuel])
-def test_ref_duel_catches_clock_mutants(words, table, mutant):
+@pytest.mark.parametrize("mutant", [ZeroIsNotOutDuel, BotsNeverRunOutDuel, SmokeCountsDuel,
+                                    SwapIgnoresProbesDuel, ProbeIsAGuessDuel, NoSitOutDuel])
+def test_ref_duel_catches_clock_and_power_up_mutants(words, table, mutant):
     r = ref_duel.check(mutant, DuelError, games=150, words=words, table=table)
     assert r.mismatches
 

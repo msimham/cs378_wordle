@@ -104,7 +104,10 @@ just a very bad guess.) If the two secrets are the same word, guessing it wins.
 - **Leaving:** a player who disconnects mid-game loses ("forfeit"). It scores like a flag
   (R9), with the leaver's clock counted at the moment they left.
 
-**R7. Power-ups** (phase 2; §I.8).
+**R7. Power-ups** (phase 2, built; §I.8). Each once per game per player, only on your turn.
+Smoke is not a turn (it costs no time and arms your next guess). Probe and Swap use your
+turn but not a guess, and are charged on the clock like a guess. A player who has used all
+their guesses sits out until the other has used theirs; then the defend rule decides.
 - **Smoke** (once per game). Your *next* guess's pattern on *your own* word is hidden from
   the opponent. They see that you smoked. The guess still counts.
 - **Probe** (uses your turn, not a guess; once per game). Name a letter. You learn whether
@@ -415,14 +418,16 @@ This decides whether Double Edge is more than "Wordle where your opponent picks 
   it happens.
 - **Should the bot pick hard secrets?** It's off by default, so playing the bot stays fair
   for beginners.
-- **Phase 2: Swap can make a Probe answer false.** Swap only checks the shown patterns, so
-  after an opponent probes E and hears "present", you can swap to a word without E. R7
-  promises "nothing the opponent has learned becomes false". Decide before phase 2: make
-  Swap also respect the opponent's probe answers, or weaken that sentence.
-- **Phase 2: the leak invariant (§I.2) must exempt `probe_result`.** A probe answer
-  depends on the opponent's secret beyond the public patterns, by design. As written, the
-  invariant test would fail once Probe exists. It only goes to the prober, so the fix is
-  to state that exception.
+- **Settled (phase 2): Swap respects Probe.** A swap must also agree with every probe answer
+  the opponent got, so R7's promise holds as written ("nothing the opponent has learned
+  becomes false"). Tested in `tests/test_duel.py` and by `python -m checks duel`.
+- **Settled (phase 2): `probe_result` is the leak invariant's one exception.** It goes to the
+  prober only (INTERFACES.md §6, `test_probe_result_goes_to_the_prober_only`). A smoked guess
+  is covered by the invariant: the opponent's view is the same for two secrets that differ
+  only on the smoked pattern (`test_a_smoked_guess_tells_the_opponent_nothing_about_your_word`).
+- **Settled (phase 2): sitting out.** Probe and Swap use turns, not guesses, so one player
+  can run out of guesses first. They are skipped (they can't guess an 8th time) until the
+  other has used theirs.
 
 ## I.11 Who builds what
 

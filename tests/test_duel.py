@@ -471,3 +471,140 @@ def test_match_can_be_created():
     # is not specified, so alternation and summing are not tested here (see report).
     m = Match(["alice", "bob"], games=4)
     assert m is not None
+
+
+# ---- power-ups (R7) -------------------------------------------------------------------
+
+
+def test_smoke_is_not_a_turn_and_hides_the_next_guess_on_your_own_word():
+    d = example_duel()
+    d.smoke("alice", 3)
+    assert d.to_move == "alice" and d.smoke_armed("alice")
+    assert d.clocks(3)["alice"] == pytest.approx(117)  # the clock keeps running
+    r = d.guess("alice", "slate", 10)
+    assert r.smoked and r.guesses_used == 1
+    assert r.patterns["alice"] == rules.feedback("slate", "crane")  # the core still knows it
+    assert d.turns[0].smoked and d.turns[0].shown("alice") is None
+    assert d.turns[0].shown("bob") == rules.feedback("slate", "whelp")
+    assert d.public_candidates("alice") == len(rules.ANSWERS)  # nothing shown on CRANE
+    assert d.public_candidates("bob") == 61  # the pattern on WHELP was shown
+    d.guess("bob", "moist", 20)
+    assert not d.turns[1].smoked  # only the next guess
+
+
+def test_smoke_once_per_game_and_only_on_your_turn():
+    d = example_duel()
+    with pytest.raises(DuelError, match="not your turn"):
+        d.smoke("bob", 1)
+    d.smoke("alice", 1)
+    with pytest.raises(DuelError, match="power-up used"):
+        d.smoke("alice", 2)
+    d.guess("alice", "moist", 3)
+    d.guess("bob", "slate", 4)
+    with pytest.raises(DuelError, match="power-up used"):
+        d.smoke("alice", 5)
+    assert d.powers_left("alice") == ["probe", "swap"]
+
+
+def test_probe_answers_privately_and_uses_the_turn_not_a_guess():
+    d = example_duel()
+    assert d.probe("alice", "E", 4) is True  # WHELP has an E
+    assert d.to_move == "bob"
+    assert d.clocks(4)["alice"] == pytest.approx(116)
+    t = d.turns[0]
+    assert (t.kind, t.word, t.letter, t.present, t.patterns) == ("probe", None, "e", True, {})
+    assert d.probe("bob", "z", 6) is False  # CRANE has no Z
+    assert d.public_candidates("alice") == d.public_candidates("bob") == len(rules.ANSWERS)
+    assert d.guess("alice", "moist", 7).guesses_used == 1  # the probe wasn't a guess
+    d.guess("bob", "slate", 8)
+    with pytest.raises(DuelError, match="power-up used"):
+        d.probe("alice", "a", 9)
+
+
+@pytest.mark.parametrize("letter", ["", "ab", "1", "é", None])
+def test_probe_needs_one_letter(letter):
+    d = example_duel()
+    with pytest.raises(DuelError, match="not a letter"):
+        d.probe("alice", letter, 1)
+    assert d.powers_left("alice") == ["smoke", "probe", "swap"]
+
+
+def test_bot_probe_is_charged_bot_move_seconds():
+    d = Duel({"alice": "crane", "bob": "whelp"}, "bob", bots=["bob"])
+    d.probe("bob", "c", 50)
+    assert d.clocks(50)["bob"] == pytest.approx(105)
+
+
+def test_swap_keeps_every_shown_color_true():
+    d = example_duel()
+    d.guess("alice", "moist", 1)
+    d.guess("bob", "slate", 2)  # CRANE: --G-G; 24 answers fit
+    assert len(d.swap_options("alice")) == 23 and "grace" in d.swap_options("alice")
+    assert d.swap("alice", "grace", 5) is None
+    assert d.secret("alice") == "grace" and d.to_move == "bob"
+    assert d.turns[-1].kind == "swap" and d.turns[-1].word is None
+    assert d.public_candidates("alice") == 24  # nothing they saw changed
+    assert d.guess("bob", "crane", 6).solved is False  # the old word no longer wins
+    assert d.guess("alice", "whelp", 7).solved
+    assert d.score(7)["alice"]["speed"] == 2 * (7 - 2)  # the swap wasn't a guess
+
+
+@pytest.mark.parametrize("word,reason", [
+    ("xxxxx", "not an answer"), ("qajaq", "not an answer"),
+    ("crane", "that is already your word"),
+    ("crown", "doesn't fit the colors they've seen"),
+])
+def test_refused_swap_uses_neither_the_turn_nor_the_power_up(word, reason):
+    d = example_duel()
+    d.guess("alice", "moist", 1)
+    d.guess("bob", "slate", 2)
+    assert d.swap("alice", word, 3) == reason
+    assert d.to_move == "alice" and d.secret("alice") == "crane"
+    assert "swap" in d.powers_left("alice")
+
+
+def test_swap_respects_the_opponents_probe_answers():
+    """Design §I.10, settled: a swap may not make a probe answer false."""
+    d = example_duel()
+    d.guess("alice", "moist", 1)
+    d.probe("bob", "g", 2)  # CRANE has no G
+    assert d.swap("alice", "grace", 3) == "doesn't fit their probe"
+    assert d.swap("alice", "crave", 4) is None
+
+
+def test_swap_ignores_your_smoked_guess_but_not_the_opponents():
+    d = example_duel()
+    d.smoke("alice", 0)
+    d.guess("alice", "crown", 1)  # smoked: bob never saw CROWN's colors on CRANE
+    d.guess("bob", "slate", 2)
+    assert d.swap_problem("alice", "grace") is None  # CROWN on GRACE differs, but it's hidden
+    assert d.swap_problem("alice", "spree") == "doesn't fit the colors they've seen"  # SLATE
+
+
+def test_power_ups_after_game_over_or_out_of_turn_raise():
+    d = example_duel()
+    d.guess("alice", "whelp", 1)
+    for call in (lambda: d.smoke("bob", 2), lambda: d.probe("bob", "a", 2),
+                 lambda: d.swap("bob", "crave", 2)):
+        with pytest.raises(DuelError, match="game over"):
+            call()
+
+
+def test_a_late_probe_flags_like_a_late_guess():
+    d = example_duel(clock_seconds=30)
+    with pytest.raises(DuelError, match="game over"):
+        d.probe("alice", "e", 30)
+    assert (d.outcome(30).winner, d.outcome(30).reason) == ("bob", "flag")
+
+
+def test_a_player_out_of_guesses_sits_out_and_defend_decides():
+    """Probe and swap use turns, not guesses, so one player can run out first."""
+    d = example_duel(max_guesses=2)
+    d.guess("alice", "moist", 1)
+    d.probe("bob", "e", 2)
+    d.guess("alice", "slate", 3)  # alice: 2 of 2 used
+    assert d.to_move == "bob"
+    d.guess("bob", "dough", 4)
+    assert d.to_move == "bob"  # alice sits out
+    d.guess("bob", "pinch", 5)
+    assert d.done(5) and d.outcome(5).reason in ("defended", "draw")

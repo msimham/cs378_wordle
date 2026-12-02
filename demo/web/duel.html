@@ -87,6 +87,18 @@
   .tile.s0, .tile.s1, .tile.s2 { border: 0; }
   .s0 { background: var(--gray); } .s1 { background: var(--yellow); color: var(--ytext); }
   .s2 { background: var(--green); color: #fff; }
+  .tile.hid { border: 2px dashed var(--border2); color: var(--muted); }
+  .grow.event { display: block; font-size: 13px; color: var(--muted); padding: 4px 0 4px 6px; }
+  .grow.event b { color: var(--text); }
+  .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--border2); border-radius: 3px; padding: 1px 5px; }
+  .powers { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .powers button { font-size: 13px; padding: 6px 12px; }
+  .powers button.used { text-decoration: line-through; opacity: .5; }
+  .powers button.armed { border-color: var(--ok); color: var(--ok); }
+  #pwpanel { margin-top: 8px; font-size: 13px; }
+  #pwpanel .opts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; max-height: 120px; overflow-y: auto; }
+  #pwpanel .opts button { font-size: 12px; padding: 3px 8px; text-transform: uppercase; }
+  #pwpanel input { width: 3.2em; text-transform: uppercase; text-align: center; font-size: 16px; }
   #guessform { display: flex; gap: 8px; margin-top: 14px; }
   #guessform input { flex: 1; font-size: 20px; font-weight: 700; letter-spacing: 6px; text-transform: uppercase; }
   #preview { min-height: 1.8em; margin: 8px 0 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
@@ -163,6 +175,10 @@
         <li>Turns alternate. Every guess shows colors on both words.</li>
         <li>You both see every guess, so your word leaks as they play.</li>
         <li>First to find the other's word wins.</li>
+        <li>Power-ups, once each per game: <b>Smoke</b> hides your next guess's colors on your
+          word from them; <b>Probe</b> asks if a letter is in their word; <b>Swap</b> trades
+          your word for another that fits everything they've seen. Probe and Swap use your
+          turn, not a guess.</li>
       </ol>
     </details>
   </section>
@@ -179,6 +195,12 @@
     <form id="guessform"><input id="guess" placeholder="guess" maxlength="5" autocomplete="off"
       autocapitalize="off" spellcheck="false"><button class="go" id="guessbtn">Guess</button></form>
     <div id="preview"></div>
+    <div class="powers" id="powers">
+      <button type="button" id="pw-smoke" title="Hide your next guess's colors on your word from them (not a turn)">Smoke</button>
+      <button type="button" id="pw-probe" title="Ask whether a letter is in their word (uses your turn, not a guess)">Probe</button>
+      <button type="button" id="pw-swap" title="Trade your word for another that fits everything they've seen (uses your turn, not a guess)">Swap</button>
+    </div>
+    <div id="pwpanel" class="hidden"></div>
     <p class="err" id="msg"></p>
     <div class="kb" id="kb"></div>
   </section>
@@ -211,7 +233,8 @@
 const $ = id => document.getElementById(id);
 const S = { name: "", phase: "join", opp: "", maxG: 7, games: 1, game: 0, mySecret: "",
             turns: [], used: {}, cands: {}, toMove: null, clocks: {}, clockAt: 0,
-            secretEnd: 0, buf: "", over: false, finished: false, hist: [], mine: [], joined: null };
+            secretEnd: 0, buf: "", over: false, finished: false, hist: [], mine: [], joined: null,
+            pw: {}, armed: false, shownMine: [], oppProbes: [], panel: null, lastAct: "" };
 let ws = null;
 
 // ==PURE== (no DOM below this line until ==/PURE==; the checks extract this block)
@@ -245,6 +268,12 @@ function fitAfter(g, secret) {
   return n;
 }
 function narrow(list, word, pat) { return list.filter(a => feedback(word, a) === pat); }
+// Swap (R7): answers that give the same colors as `secret` for every guess the opponent saw
+// on it (`shown`: [word, pattern] pairs) and agree with every letter they probed.
+function swapOptions(secret, shown, probes) {
+  return ANSWERS.filter(a => a !== secret && shown.every(([g, p]) => feedback(g, a) === p)
+    && probes.every(l => a.includes(l) === secret.includes(l)));
+}
 function recordGuess(hist, m, me, opp) {
   hist.push({ by: m.by, word: m.word, you: m.public_candidates[me], them: m.public_candidates[opp] });
 }
@@ -315,6 +344,10 @@ function apply(m) {
       $("how").open = m.game === 1;
       show("choose"); return;
     case "secret_set":
+      if (S.phase === "play") {  // our swap went through
+        S.mySecret = m.word; S.pw.swap = true; S.panel = null;
+        $("msg").textContent = `Swapped: your word is now ${UP(m.word)}.`; break;
+      }
       S.mySecret = m.word; $("secreterr").textContent = "";
       $("secretok").textContent = `Locked in: ${UP(m.word)}. Waiting for the other player...`;
       $("secret").disabled = true; $("secretbtn").disabled = true; break;
@@ -323,20 +356,41 @@ function apply(m) {
       S.used = { [S.name]: 0, [S.opp]: 0 }; S.turns = []; S.over = false; S.buf = ""; S.pending = false; $("msg").textContent = "";
       S.hist = [{ by: null, word: "", you: N_ALL, them: N_ALL }]; S.mine = ANSWERS.slice(); S.cands = {};
       S.clocks = {}; S.clockAt = 0; S.toMove = null;
+      S.pw = {}; S.armed = false; S.shownMine = []; S.oppProbes = []; S.panel = null;
       $("guess").value = "";
       show("play"); return;
     case "turn":
       S.toMove = m.to_move; S.clocks = m.clocks; S.clockAt = Date.now(); break;
-    case "guessed":
-      S.turns.push({ by: m.by, word: m.word, p: m.patterns });
+    case "guessed": {
+      S.turns.push({ kind: "guess", by: m.by, word: m.word, p: m.patterns, smoked: m.smoked });
       S.used[m.by] = (S.used[m.by] || 0) + 1; S.cands = m.public_candidates;
       recordGuess(S.hist, m, S.name, S.opp);
-      S.mine = narrow(S.mine, m.word, m.patterns[S.name]);
-      if (m.by === S.name) { S.buf = ""; S.pending = false; $("msg").textContent = ""; }
+      if (!(m.smoked && m.by === S.name)) {  // they saw this pattern on your word
+        S.mine = narrow(S.mine, m.word, m.patterns[S.name]);
+        S.shownMine.push([m.word, m.patterns[S.name]]);
+      }
+      if (m.by === S.name) { S.buf = ""; S.pending = false; S.armed = false; $("msg").textContent = ""; }
+      break;
+    }
+    case "smoke_set":
+      S.pw.smoke = true; S.armed = true; S.pending = false; break;
+    case "probed":
+      if (m.by === S.name) break;  // our own: probe_result follows
+      S.oppProbes.push(m.letter);
+      S.turns.push({ kind: "probe", by: m.by, letter: m.letter, present: S.mySecret.includes(m.letter) });
+      break;
+    case "probe_result":
+      S.pw.probe = true; S.pending = false; S.panel = null;
+      S.turns.push({ kind: "probe", by: S.name, letter: m.letter, present: m.present });
+      break;
+    case "swapped":
+      if (m.by !== S.name) S.turns.push({ kind: "swap", by: m.by });
+      else { S.pending = false; S.turns.push({ kind: "swap", by: S.name }); }
       break;
     case "invalid":
       S.pending = false;
       if (S.phase === "choose") { $("secreterr").textContent = m.reason; $("secretbtn").disabled = false; }
+      else if (S.lastAct === "power") $("msg").textContent = m.reason;
       else $("msg").textContent = `"${UP(S.buf)}": ${m.reason}`;
       break;
     case "game_over": {
@@ -383,10 +437,53 @@ const strip = pat => `<span class="strip">${colors(pat).map(c => `<i class="s${c
 
 function drawGuesses() {
   $("guesses").innerHTML = S.turns.map(t => {
-    const mine = t.by === S.name;
+    const mine = t.by === S.name, who = mine ? "You" : esc(t.by);
+    if (t.kind === "probe")
+      return `<div class="grow event ${mine ? "mine" : "theirs"}">${who} probed <b>${esc(UP(t.letter))}</b>: ` +
+        `${t.present ? "in" : "not in"} ${mine ? "their" : "your"} word</div>`;
+    if (t.kind === "swap")
+      return `<div class="grow event ${mine ? "mine" : "theirs"}">${who} swapped ${mine ? "your" : "their"} word ` +
+        `(everything seen so far still fits)</div>`;
+    const theirs = t.p[S.opp] === null  // they smoked: their word's colors are hidden
+      ? [...t.word].map(ch => tile(ch, "hid")).join("")
+      : colors(t.p[S.opp]).map((c, i) => tile(t.word[i], "s" + c)).join("");
+    const tag = t.smoked ? `<span class="tag">${mine ? "smoked: hidden from them" : "smoked"}</span>` : "";
     return `<div class="grow ${mine ? "mine" : "theirs"}" title="${mine ? "your guess" : "their guess"}"><div class="tiles">` +
-      colors(t.p[S.opp]).map((c, i) => tile(t.word[i], "s" + c)).join("") + `</div>` + strip(t.p[S.name]) + `</div>`;
+      theirs + `</div>` + strip(t.p[S.name]) + tag + `</div>`;
   }).join("");
+}
+
+function drawPowers() {
+  const can = myTurn() && !S.pending;
+  for (const k of ["smoke", "probe", "swap"]) {
+    const b = $("pw-" + k);
+    b.disabled = !can || !!S.pw[k];
+    b.classList.toggle("used", !!S.pw[k] && !(k === "smoke" && S.armed));
+    b.classList.toggle("armed", k === "smoke" && S.armed);
+    b.textContent = k === "smoke" && S.armed ? "Smoke: on" : k[0].toUpperCase() + k.slice(1);
+  }
+  const el = $("pwpanel");
+  el.classList.toggle("hidden", !(can && S.panel));
+  if (!(can && S.panel)) return;
+  if (S.panel === "probe") {
+    if (!$("probeletter"))
+      el.innerHTML = `Is this letter in their word? <input id="probeletter" maxlength="1" autocomplete="off"> ` +
+        `<button type="button" id="probego">Ask</button> <button type="button" data-close>cancel</button>`;
+  } else {
+    const opts = swapOptions(S.mySecret, S.shownMine, S.oppProbes);
+    el.innerHTML = opts.length === 0
+      ? `No other answer fits everything they've seen. <button type="button" data-close>ok</button>`
+      : `Trade <b>${esc(UP(S.mySecret))}</b> for one of ${opts.length} that fit what they've seen: ` +
+        `<button type="button" data-close>cancel</button><div class="opts">` +
+        opts.map(w => `<button type="button" data-swap="${w}">${w}</button>`).join("") + `</div>`;
+  }
+}
+
+function power(kind, extra) {
+  if (!myTurn() || S.pending) return;
+  S.lastAct = "power"; $("msg").textContent = "";
+  if (kind !== "smoke") S.pending = true;
+  ws.send(JSON.stringify({ type: kind, ...extra }));
 }
 
 function meter(n, numId, barId) {
@@ -398,7 +495,9 @@ function drawPreview() {
   const el = $("preview");
   if (!myTurn() || S.buf.length < 5 || !S.mySecret) { el.innerHTML = ""; return; }
   const p = feedback(S.buf, S.mySecret), n = narrow(S.mine, S.buf, p).length;
-  el.innerHTML = `<span>on your word:</span>${strip(p)}<span>→ <b style="color:var(--text)">${n}</b> left</span>`;
+  el.innerHTML = S.armed
+    ? `<span>on your word:</span>${strip(p)}<span>→ smoked, they won't see it</span>`
+    : `<span>on your word:</span>${strip(p)}<span>→ <b style="color:var(--text)">${n}</b> left</span>`;
 }
 
 function drawClocks() {
@@ -431,12 +530,15 @@ function render() {
   meter(S.cands[S.opp], "nthem", "bthem");
   meter(S.cands[S.name], "nyou", "byou");
   $("guess").value = S.buf; $("guess").disabled = !myTurn(); $("guessbtn").disabled = !myTurn();
-  drawPreview(); drawClocks(); drawKeyboard();
+  drawPreview(); drawClocks(); drawKeyboard(); drawPowers();
 }
 
 function drawKeyboard() {
   const best = {};
-  for (const t of S.turns) colors(t.p[S.opp]).forEach((c, i) => { if (!(c <= best[t.word[i]])) best[t.word[i]] = c; });
+  for (const t of S.turns) {
+    if (t.kind !== "guess" || t.p[S.opp] === null) continue;
+    colors(t.p[S.opp]).forEach((c, i) => { if (!(c <= best[t.word[i]])) best[t.word[i]] = c; });
+  }
   const kb = $("kb"); kb.innerHTML = "";
   ["qwertyuiop", "asdfghjkl", "+zxcvbnm-"].forEach(line => {
     const row = document.createElement("div");
@@ -457,7 +559,7 @@ function key(k) {
   if (k === "Enter") {
     if (S.pending) return;   // a guess is already on its way
     if (S.buf.length < 5) { $("msg").textContent = "need 5 letters"; return; }
-    S.pending = true;
+    S.pending = true; S.lastAct = "guess";
     ws.send(JSON.stringify({ type: "guess", word: S.buf }));
   } else if (k === "Backspace") { S.buf = S.buf.slice(0, -1); $("msg").textContent = ""; }
   else if (k === "Escape") { S.buf = ""; $("msg").textContent = ""; }
@@ -496,6 +598,21 @@ $("secretform").onsubmit = e => {
   ws.send(JSON.stringify({ type: "secret", word: w }));
 };
 $("palette").onclick = e => { document.body.classList.toggle("hc"); e.target.blur(); };
+$("pw-smoke").onclick = () => power("smoke");
+$("pw-probe").onclick = () => { S.panel = S.panel === "probe" ? null : "probe"; $("pwpanel").innerHTML = ""; render();
+                                const i = $("probeletter"); if (i) i.focus(); };
+$("pw-swap").onclick = () => { S.panel = S.panel === "swap" ? null : "swap"; $("pwpanel").innerHTML = ""; render(); };
+$("pwpanel").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.hasAttribute("data-close")) { S.panel = null; render(); }
+  else if (b.dataset.swap) power("swap", { word: b.dataset.swap });
+  else if (b.id === "probego") {
+    const l = ($("probeletter").value || "").toLowerCase();
+    if (!/^[a-z]$/.test(l)) { $("msg").textContent = "type one letter"; return; }
+    power("probe", { letter: l });
+  }
+};
+$("pwpanel").onkeydown = e => { if (e.key === "Enter" && e.target.id === "probeletter") { e.preventDefault(); $("probego").click(); } e.stopPropagation(); };
 setInterval(() => {
   if (S.phase === "choose") {
     const live = !$("secret").disabled;
