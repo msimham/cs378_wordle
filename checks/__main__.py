@@ -6,18 +6,22 @@
              and through B's table
   ranker     the reference ranker agrees with the worked examples
   mutation   D4 study: which check catches each broken feedback (slow; not in check.sh)
+  duel       Double Edge: A's Duel against B's reference rules on seeded random duels
+             (skipped, and says so, while game/duel.py is not merged)
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib
+import os
 import sys
 import time
 
 from bench import referee
 from bot.patterns import PatternTable
 from bot.wordlists import WordLists
-from checks import allpairs, mutants, ref_ranker, selby_replay, sums
+from checks import allpairs, mutants, ref_duel, ref_ranker, selby_replay, sums
 
 
 def _sums(args) -> bool:
@@ -105,8 +109,36 @@ def _mutation(args) -> bool:
     return True
 
 
+DEFAULT_DUEL = "game.duel"  # override with WORDLE_DUEL=module (must define Duel, DuelError)
+
+
+def _duel(args) -> bool:
+    module = os.environ.get("WORDLE_DUEL", DEFAULT_DUEL)
+    try:
+        mod = importlib.import_module(module)
+    except ModuleNotFoundError as e:
+        if e.name == module:  # only the module itself missing: A's half isn't merged yet
+            print(f"duel: SKIPPED, {module} is not merged yet (nothing to check)")
+            return True
+        raise RuntimeError(f"{module} failed to import: {e}") from None
+    try:
+        duel_cls, duel_error = mod.Duel, mod.DuelError
+    except AttributeError as e:
+        raise RuntimeError(f"{module} has no {e.name}") from None
+    t0 = time.perf_counter()
+    r = ref_duel.check(duel_cls, duel_error, games=args.duel_games, seed=args.duel_seed)
+    reasons = ", ".join(f"{k} {r.reasons[k]}" for k in ref_duel.REASONS)
+    print(f"duel [{module}]: {r.games} games ({reasons}; {r.seven_seven} used every "
+          f"guess), {len(r.mismatches)} with mismatches ({time.perf_counter() - t0:.1f}s)")
+    if not r.covered:
+        print("  FAIL: the generated duels did not cover every outcome and the 7 + 7 path")
+    for e in r.mismatches[:10]:
+        print(f"  {e}")
+    return r.ok
+
+
 COMMANDS = {"sums": _sums, "allpairs": _allpairs, "selby": _selby, "ranker": _ranker,
-            "mutation": _mutation}
+            "mutation": _mutation, "duel": _duel}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -116,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--referee", choices=["partner", "b"], default="partner")
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--update", action="store_true", help="sums: rewrite SHA256SUMS")
+    ap.add_argument("--duel-games", type=int, default=400, help="duel: how many duels")
+    ap.add_argument("--duel-seed", type=int, default=0, help="duel: first seed")
     args = ap.parse_args(argv)
     ok = True
     for cmd in args.commands:

@@ -15,6 +15,7 @@ step "hand-written tests unchanged";      $PY -m checks sums
 step "pattern table built and validated"; $PY -m bot.patterns build
 step "all tests: bot, game, bot vs real server";  $PY -m pytest -q
 step "checks on the game's feedback";             $PY -m checks --referee "$REFEREE" allpairs selby ranker
+step "Double Edge rules against the reference";  $PY -m checks duel
 
 step "benchmark: all, twice; candidates; baseline seeds 0-2"
 $PY -m bench --referee "$REFEREE" --pool all        --out "$OUT/greedy_all_entropy.json"

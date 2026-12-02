@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import math
 import random
 
 import pytest
 
 from bot.patterns import feedback_b
-from checks import allpairs, ref_ranker, selby_replay, sums
+from checks import allpairs, ref_duel, ref_ranker, selby_replay, sums
 from checks.mutants import MUTANTS
 from checks.ref_ranker import PlayerResult as P
 from tests.conftest import tiny
@@ -81,3 +82,136 @@ def test_clock_rule_and_no_winner():
 def test_disconnected_after_solving_keeps_solve():
     race = [P("alice", False, True, 3, 40.0, disconnected=True), P("bot", True, True, 4, 0.3)]
     assert ref_ranker.winners(race, "draw") == ["alice"]
+
+
+# ------------------------------------------------------------------ Double Edge reference
+
+
+class DuelError(Exception):
+    pass
+
+
+class _Result:
+    def __init__(self, legal, patterns, guesses_used, solved, reason=None):
+        self.legal, self.patterns, self.guesses_used = legal, patterns, guesses_used
+        self.solved, self.reason = solved, reason
+
+
+class _Outcome:
+    def __init__(self, winner, reason):
+        self.winner, self.reason = winner, reason
+
+
+class StandInDuel:
+    """A test double for A's `game.duel.Duel` (INTERFACES.md §4), written from the interface
+    with `game.rules`, until A's class is merged. It is not the reference: that one is in
+    checks/ref_duel.py and uses B's table."""
+
+    defend_more_wins = True  # the mutant flips this
+
+    def __init__(self, secrets, first, *, max_guesses=7, clock_seconds=120, bots=(),
+                 bot_move_seconds=20):
+        from game import rules
+        self._rules = rules
+        self.secrets = dict(secrets)
+        self.order = list(secrets)
+        self.to_move = first
+        self.max = max_guesses
+        self.bots = set(bots)
+        self.bms = bot_move_seconds
+        self.left = dict.fromkeys(self.order, float(clock_seconds))
+        self.used = dict.fromkeys(self.order, 0)
+        self.since = 0.0
+        self.turns = []
+        self.result = None  # (winner, reason)
+
+    def _other(self, p):
+        return self.order[1 - self.order.index(p)]
+
+    def _tick(self, t):
+        p = self.to_move
+        if self.result is None and p not in self.bots and t - self.since >= self.left[p]:
+            self.left[p] = 0.0
+            self.result = (self._other(p), "flag")
+
+    def guess(self, player_id, word, t):
+        self._tick(t)
+        if self.result is not None:
+            raise DuelError("game over")
+        if player_id != self.to_move:
+            raise DuelError("not your turn")
+        why = self._rules.check_guess(word, [], hard=False)
+        if why is not None:
+            return _Result(False, None, self.used[player_id], False, why)
+        pats = {q: self._rules.feedback(word, s) for q, s in self.secrets.items()}
+        self.turns.append((word, pats))
+        self.left[player_id] -= self.bms if player_id in self.bots else t - self.since
+        self.used[player_id] += 1
+        other = self._other(player_id)
+        solved = pats[other] == self._rules.WIN
+        if solved:
+            self.result = (player_id, "solved")
+        elif all(n == self.max for n in self.used.values()):
+            a, b = (self.public_candidates(q) for q in self.order)
+            if a == b:
+                self.result = (None, "draw")
+            else:
+                more = self.order[0] if a > b else self.order[1]
+                self.result = (more if self.defend_more_wins else self._other(more), "defended")
+        else:
+            self.to_move, self.since = other, t
+        return _Result(True, pats, self.used[player_id], solved)
+
+    def public_candidates(self, owner):
+        shown = [(w, p[owner]) for w, p in self.turns]
+        fb = self._rules.feedback
+        return sum(all(fb(w, a) == p for w, p in shown) for a in self._rules.ANSWERS)
+
+    def done(self, t):
+        self._tick(t)
+        return self.result is not None
+
+    def outcome(self, t):
+        return _Outcome(*self.result) if self.done(t) else None
+
+    def score(self, t):
+        self._tick(t)
+        winner = self.result[0] if self.result else None
+        out = {}
+        for p in self.order:
+            win = 10 if p == winner else 0
+            speed = 2 * (self.max - self.used[p]) if p == winner else 0
+            clock = int(max(self.left[p], 0.0) // 15)
+            cover = int(math.floor(math.log2(self.public_candidates(p))))
+            out[p] = dict(win=win, speed=speed, clock=clock, cover=cover,
+                          total=win + speed + clock + cover)
+        return out
+
+
+class DefendBackwardsDuel(StandInDuel):
+    """Mutant: the defend rule compares the wrong way (fewer public candidates wins)."""
+
+    defend_more_wins = False
+
+
+def test_ref_duel_agrees_with_a_correct_duel_and_covers_every_outcome(words, table):
+    r = ref_duel.check(StandInDuel, DuelError, games=150, words=words, table=table)
+    assert r.mismatches == []
+    assert r.covered, r.reasons  # solved, defended, flag, draw, and full-length games
+
+
+def test_ref_duel_catches_defend_compared_the_wrong_way(words, table):
+    r = ref_duel.check(DefendBackwardsDuel, DuelError, games=150, words=words, table=table)
+    assert not r.ok and any("outcome" in m or "score" in m for m in r.mismatches)
+
+
+def test_ref_duel_generator_is_deterministic(words, table):
+    a = [ref_duel.generate(s, words, table.matrix) for s in range(30)]
+    b = [ref_duel.generate(s, words, table.matrix) for s in range(30)]
+    assert a == b
+
+
+def test_checks_duel_against_the_real_duel_when_merged(words, table):
+    duel = pytest.importorskip("game.duel", reason="game/duel.py (Tony) is not merged yet")
+    r = ref_duel.check(duel.Duel, duel.DuelError, games=150, words=words, table=table)
+    assert r.ok, r.mismatches
