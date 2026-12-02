@@ -362,6 +362,10 @@ This decides whether Double Edge is more than "Wordle where your opponent picks 
     - one answer left on the opponent's word → the bot guesses it
     - the bot's own word fully exposed → it guesses a candidate
     - λ = 0 → the same guess as `GreedyBot`
+  - **Status:** all eight cases are in `tests/handwritten/test_duel_rules_cases.py` and
+    `test_duel_bot_cases.py`, but they were written by the agent at Mahitha's request, not
+    by a person. They wait for review by Tony. The power-up rules in `game/duel.py` and in
+    `checks/ref_duel.py` share an author too (DECISIONS.md D8).
 
 ## I.6 Tests (owner of each file as in Part II)
 
@@ -380,10 +384,10 @@ This decides whether Double Edge is more than "Wordle where your opponent picks 
    the tests above, and a playable `demo/web/duel.html` against the bot.
 2. **Phase 2, power-ups (done):** R7 (Smoke, Probe, Swap) in the core, server, page, reference and
    tests. The careful bot uses Smoke.
-3. **Phase 3, evidence and polish (done, except hand-written cases):** the D5 tournament
+3. **Phase 3, evidence and polish (done; hand-written cases agent-written, to review):** the D5 tournament
    (`python -m bench.duel`, `results/duel_tournament.json`) and DECISIONS.md D5, D6
    (proposed) and D8, the `demo.duel` script, README section. Bot secret choice stays a
-   seeded pick. The §I.5 hand-written cases must be written by a person.
+   seeded pick.
 
 ## I.8 Decisions log entries to add
 

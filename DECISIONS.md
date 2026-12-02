@@ -241,8 +241,29 @@ attack wins into defend wins, a different game. Revisit with logs of human games
 - **Smoke is not a turn:** it costs no clock time and arms your next guess. The opponent
   learns of it with that guess (`"smoked": true`), not before.
 - Evidence that the code follows these: `python -m checks duel` (0 mismatches against the
-  bot side's independent rules in 400 seeded games covering every power-up edge, and four
-  power-up mutants caught in `tests/test_checks.py`).
+  bot side's rules in 400 seeded games covering every power-up edge, and four power-up
+  mutants caught in `tests/test_checks.py`).
+
+**Shared author: how much the checks prove.** The project's checks rely on two authors
+checking each other (design §I.5). Who wrote each piece:
+
+| piece | author |
+|---|---|
+| `game/duel.py` phase 1 rules, `game/duel_server.py`, `demo/web/duel.html` (phase 1) | Tony |
+| `bot/duel.py`, `bot/duel_client.py`, `checks/ref_duel.py` (phase 1) | Mahitha, with the agent |
+| power-ups in `game/duel.py`, `game/duel_server.py`, `duel.html` | the agent (Claude), for Mahitha |
+| power-ups in `checks/ref_duel.py` | the same agent |
+| `tests/handwritten/test_duel_rules_cases.py`, `test_duel_bot_cases.py` | the agent, at Mahitha's request (§I.5 asks for a person) |
+
+- So for **power-ups**, `checks duel` compares two implementations by one author. It still
+  catches slips (state bookkeeping, clock charges, refusal order), and the mutants show it
+  can fail, but a misreading of R7 shared by both would pass. The page's `swapOptions` is
+  likewise checked against the core by `tests/test_duel_page.py`, same author.
+- The **hand-written cases** were worked out from the rules and §I.1, not read from the
+  code, and they passed on the first run. They are hash-locked, but they aren't the
+  independent evidence §I.5 asks for.
+- **To restore independence:** Tony reviews the power-up code and the rules cases; Tony (or
+  another person) reviews or replaces the bot cases. Then run `python -m checks sums --update`.
 
 ---
 

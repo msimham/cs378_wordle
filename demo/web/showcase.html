@@ -68,12 +68,16 @@
   <h2 class="section">DOUBLE EDGE · PLAY IT YOURSELF</h2>
   <p class="lead">Each of you hides a word and hunts the other's. Turns alternate, and every
     guess is colored on <b>both</b> words, so each guess also gives away part of your own.
-    7 guesses and a 2-minute clock each, 2 games per match.</p>
+    7 guesses and a 2-minute clock each, 2 games per match. Once per game you can also
+    <b>Smoke</b> (hide your next guess's colors on your word), <b>Probe</b> (ask whether a
+    letter is in theirs) or <b>Swap</b> (trade your word for one that fits everything
+    they've seen).</p>
   <div class="cards duel">
     <div class="card">
       <p class="n">DOUBLE EDGE</p><h2>Play the bot</h2>
       <p>Starts the real duel server in bot mode. The careful DuelBot joins as your opponent:
-        it hunts your word while trying not to give its own away.</p>
+        it hunts your word while trying not to give its own away (λ = 2, picked by the D5
+        tournament), and may Smoke once. It knows a person's vocabulary, not the answer list.</p>
       <button data-duel="bot">Play vs bot</button>
     </div>
     <div class="card">

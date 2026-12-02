@@ -310,6 +310,16 @@ fixed them in 5cffa91, and each now has a test in `tests/test_duel.py`. Tests: `
 `tests/test_demo_duel.py`, the Double Edge showcase buttons in `tests/test_demo.py`, and the
 duel tests in `tests/test_checks.py`.
 
+**Who wrote what (read this before trusting the checks).** The checks are meant to be
+independent: one person's code tested against another's. For phase 1 that holds (Tony wrote
+`game/duel.py`; the reference `checks/ref_duel.py` was written separately on the bot side).
+For phase 2 it doesn't: the same agent (Claude, working for Mahitha) wrote the power-ups in
+`game/duel.py` **and** in `checks/ref_duel.py`, so a misreading of the R7 spec could be in
+both and `checks duel` would not notice. The hand-written cases in `tests/handwritten/`
+(`test_duel_rules_cases.py`, `test_duel_bot_cases.py`) were also written by the agent, at
+Mahitha's request, though §I.5 asks for a person. They cover phase 1 rules and the bot, are
+hash-locked like the others, and are waiting for review by Tony. Details: DECISIONS.md D8.
+
 ## Other commands
 
 | Command | What it does |
