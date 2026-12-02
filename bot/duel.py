@@ -60,6 +60,9 @@ DuelHistory = Sequence[tuple[str, int | None, int | None]]
 
 #: λ for the "careful" style until D5's tournament picks one (phase 3). Provisional.
 CAREFUL_LEAK_WEIGHT = 1.0
+#: Smoke (R7) when hiding this guess's colors on its own word is worth at least this many
+#: bits: the leak-free best guess's gain minus the careful choice's score.
+SMOKE_MIN_BITS = 1.0
 STYLES: dict[str, float] = {"plain": 0.0, "careful": CAREFUL_LEAK_WEIGHT}
 
 
@@ -126,18 +129,26 @@ class DuelBot:
         return answers[int.from_bytes(digest[:8], "big") % len(answers)]
 
     def next_move(self, my_secret: str, history: DuelHistory) -> str:
+        return self.next_action(my_secret, history)[0]
+
+    def next_action(self, my_secret: str, history: DuelHistory,
+                    can_smoke: bool = False) -> tuple[str, bool]:
+        """(guess, smoke first?). With can_smoke and λ > 0 the bot may Smoke (R7): then its
+        guess's colors on its own word are hidden, so it plays the best guess ignoring the leak.
+        It smokes when that beats the careful choice by SMOKE_MIN_BITS. History entries for
+        its own smoked guesses must carry None as the pattern on its word (it wasn't shown)."""
         if my_secret not in self._col:
             raise ValueError(f"secret {my_secret!r} is not one of the answers")
-        key = (my_secret, tuple((g, m, t) for g, m, t in history))
+        key = (my_secret, tuple((g, m, t) for g, m, t in history), can_smoke)
         hit = self._memo.get(key)
         if hit is not None:
             return hit
-        move = self._choose(my_secret, key[1])
+        action = self._choose(my_secret, key[1], can_smoke)
         if self._memo_size > 0:
             if len(self._memo) >= self._memo_size:
                 self._memo.clear()
-            self._memo[key] = move
-        return move
+            self._memo[key] = action
+        return action
 
     # ------------------------------------------------------------------ the pure function
 
@@ -151,15 +162,17 @@ class DuelBot:
         cols_m, _ = self.candidates(history)
         return self._leak(self._col[my_secret], cols_m, rows, chunk_rows)
 
-    def _choose(self, my_secret: str, history: DuelHistory) -> str:
+    def _choose(self, my_secret: str, history: DuelHistory,
+                can_smoke: bool = False) -> tuple[str, bool]:
         words = self._words
         cols_m, cols_t = self.candidates(history)
         if len(cols_t) == 1:  # endgame rule 1: it wins now
-            return words.answers[cols_t[0]]
+            return words.answers[cols_t[0]], False
         if len(cols_m) == 1:  # endgame rule 2: the opponent can win next turn
-            return self._best_candidate(cols_t)
+            return self._best_candidate(cols_t), False
         if self.leak_weight == 0 and len(cols_t) <= 2:
-            return words.answers[cols_t[0]]  # GreedyBot's shortcut; equals the general rule
+            # GreedyBot's shortcut; equals the general rule
+            return words.answers[cols_t[0]], False
         rows = self._pool.rows(cols_t)
         gain = self._gain(rows, cols_t, opening=not _shown(history, 2))
         scores = gain
@@ -180,7 +193,14 @@ class DuelBot:
                 scores = np.where(useful, scores, -np.inf)
         is_cand_row = np.zeros(len(words.guesses), dtype=bool)
         is_cand_row[words.answer_rows[cols_t]] = True
-        return words.guesses[pick_best(rows, scores, is_cand_row[rows])]
+        best = pick_best(rows, scores, is_cand_row[rows])  # a guess row, not an index
+        if can_smoke and self.leak_weight != 0:
+            plain = gain if not len(played) else np.where(np.isin(rows, played), -np.inf, gain)
+            free = pick_best(rows, plain, is_cand_row[rows])
+            at = np.searchsorted(rows, [free, best])  # rows is sorted
+            if plain[at[0]] - scores[at[1]] >= SMOKE_MIN_BITS:
+                return words.guesses[free], True
+        return words.guesses[best], False
 
     def _best_candidate(self, cols_t: NDArray[np.int32]) -> str:
         """The candidate in C_theirs with the highest gain; ties by pick_best (alphabetical)."""

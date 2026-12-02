@@ -281,15 +281,15 @@ def fixture_messages(who):
     return [x["msg"] for x in lines if x["dir"] == "out" and x["who"] == who]
 
 
-def run_client(bot, messages, name):
+def run_client(bot, messages, name, **kw):
     ws = FakeSocket(messages)
-    res = asyncio.run(asyncio.wait_for(DuelBotClient(bot, name=name).play_on(ws), 10))
+    res = asyncio.run(asyncio.wait_for(DuelBotClient(bot, name=name, **kw).play_on(ws), 10))
     return ws, res
 
 
 def test_fixture_through_the_client_builds_bobs_duel_history(duel_bots):
     bot = duel_bots(STYLES["careful"])
-    ws, res = run_client(bot, fixture_messages("bob"), "bob")
+    ws, res = run_client(bot, fixture_messages("bob"), "bob", power_ups=False)  # phase 1
     assert ws.sent[0] == {"type": "join", "name": "bob", "bot": True}
     assert ws.sent[1] == {"type": "secret", "word": bot.choose_secret(1)}
     [game] = res.games
@@ -312,13 +312,49 @@ def test_fixture_as_alice_swaps_the_pattern_order(duel_bots):
 
 
 def test_client_keeps_hidden_patterns_as_none_and_raises_on_error(duel_bots):
+    """Alice smoked DOUGH: bob's copy has None for the pattern on alice's word."""
     msgs = fixture_messages("bob")
-    i = next(k for k, m in enumerate(msgs) if m["type"] == "guessed" and m["word"] == "slate")
-    msgs[i] = {**msgs[i], "patterns": {"alice": None, "bob": 28}, "smoked": True}
+    i = next(k for k, m in enumerate(msgs) if m["type"] == "guessed" and m["word"] == "dough")
+    msgs[i] = {**msgs[i], "patterns": {"alice": None, "bob": 1}, "smoked": True}
     _, res = run_client(duel_bots(0.0), msgs, "bob")
-    assert res.games[0].history[1] == ("slate", 28, None)
+    assert res.games[0].history[2] == ("dough", 1, None)
     with pytest.raises(DuelRefused, match="duel full"):
         run_client(duel_bots(0.0), [{"type": "error", "reason": "duel full"}], "bob")
+
+
+def test_own_smoked_guess_counts_as_unseen_on_the_bots_word(duel_bots):
+    """Bob smoked SLATE: bob's own copy has both patterns, but alice never saw the one on
+    WHELP, so it must not narrow the bot's view of its own exposure (C_mine)."""
+    msgs = fixture_messages("bob")
+    i = next(k for k, m in enumerate(msgs) if m["type"] == "guessed" and m["word"] == "slate")
+    msgs[i] = {**msgs[i], "smoked": True}
+    _, res = run_client(duel_bots(0.0), msgs, "bob")
+    assert res.games[0].history[1] == ("slate", None, 20)
+
+
+def test_careful_bot_smokes_once_when_hiding_a_guess_is_worth_a_bit(duel_bots, words):
+    from bot.duel import SMOKE_MIN_BITS
+    from bot.patterns import feedback_b
+
+    bot = duel_bots(STYLES["careful"])
+    plain = duel_bots(0.0)
+    hist = [("moist", feedback_b("moist", "whelp"), feedback_b("moist", "crane"))]
+    word, smoke = bot.next_action("whelp", hist, can_smoke=True)
+    assert bot.next_action("whelp", hist, can_smoke=False) == (bot.next_move("whelp", hist), False)
+    if smoke:  # then it plays the leak-free best guess, the one plain picks
+        assert word == plain.next_move("whelp", hist)
+    assert duel_bots(0.0).next_action("whelp", hist, can_smoke=True)[1] is False  # λ = 0 never
+    assert SMOKE_MIN_BITS > 0
+
+
+def test_client_sends_smoke_before_the_guess_at_most_once_per_game(duel_bots):
+    bot = duel_bots(STYLES["careful"])
+    ws, res = run_client(bot, fixture_messages("bob"), "bob")
+    kinds = [m["type"] for m in ws.sent]
+    assert kinds.count("smoke") <= 1
+    if "smoke" in kinds:
+        assert kinds[kinds.index("smoke") + 1] == "guess"
+        assert res.games[0].smoked
 
 
 def test_run_duel_bot_has_the_agreed_signature():

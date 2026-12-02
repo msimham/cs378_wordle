@@ -59,14 +59,17 @@ def check_against_reference(res, me, words, table):
         secrets = g.game_over["secrets"]
         other = next(p for p in g.players if p != me)
         assert g.secret == secrets[me]
-        for word, mine, theirs in g.history:
-            assert (mine, theirs) == (feedback_b(word, secrets[me]),
-                                      feedback_b(word, secrets[other]))
+        for word, mine, theirs in g.history:  # None: smoked, so not shown
+            assert mine in (None, feedback_b(word, secrets[me]))
+            assert theirs in (None, feedback_b(word, secrets[other]))
         spec = DuelSpec({p: secrets[p] for p in g.players}, g.first, 7, 120.0,
                         tuple(g.players), BOT_MOVE_SECONDS)
         ref = RefDuel(spec, words, table.matrix)
         mover = g.first
-        for i, (word, _, _) in enumerate(g.history):
+        for i, (word, mine, theirs) in enumerate(g.history):
+            # In my own view a missing pattern on my word means I smoked; on theirs, they did.
+            if (mine is None and mover == me) or (theirs is None and mover != me):
+                ref.attempt(Attempt(mover, "", float(i + 1), "smoke"))
             ref.attempt(Attempt(mover, word, float(i + 1)))
             mover = next(p for p in g.players if p != mover)
         assert ref.over
@@ -94,6 +97,8 @@ def test_plain_against_careful_through_the_real_server(duel_bot, words, table):
     for gp, gc in zip(p.games, c.games):  # both saw the same game, from their own side
         assert gp.history == [(w, theirs, mine) for w, mine, theirs in gc.history]
     assert [g.first for g in p.games] == ["plain", "careful"]  # first move alternates
+    assert any(g.smoked for g in c.games)  # careful smokes (game 2: its SOARE opener)
+    assert not any(g.smoked for g in p.games)  # plain (λ = 0) never does
     # Same seeds, same moves.
     again = asyncio.run(run())
     assert [g.history for g in again[0].games] == [g.history for g in p.games]

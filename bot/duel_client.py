@@ -8,6 +8,11 @@ DuelHistory from `guessed` messages: (word, patterns[me], patterns[opponent]).
 It reads its own secret only from `secret_set` (falling back to the word it sent). It never
 reads the opponent's secret: that arrives only in `game_over`, which it just records.
 
+Power-ups (R7): the careful bot may Smoke, once per game (`DuelBot.next_action`). Its own
+smoked guesses go into the history with None as the pattern on its word, because the
+opponent never saw it. The opponent's Smoke arrives as a None pattern on their word, and
+their Probe and Swap change nothing the bot knows (a swap keeps every shown color true).
+
 In bot mode, game/duel_server.py starts it in the same process:
 
     asyncio.create_task(run_duel_bot(url, name="bot", style="careful", seed=seed))
@@ -52,6 +57,7 @@ class DuelGameRecord:
     first: str
     secret: str | None = None  # the bot's own secret
     history: list[tuple[str, int | None, int | None]] = field(default_factory=list)
+    smoked: bool = False  # the bot used its Smoke this game
     game_over: dict | None = None  # the server's message, as received
 
 
@@ -65,10 +71,12 @@ class DuelBotResult:
 
 
 class DuelBotClient:
-    def __init__(self, bot: DuelPlayer, *, name: str = "bot", seed: int = 0) -> None:
+    def __init__(self, bot: DuelPlayer, *, name: str = "bot", seed: int = 0,
+                 power_ups: bool = True) -> None:
         self.bot = bot
         self.name = name
         self.seed = seed
+        self.power_ups = power_ups and hasattr(bot, "next_action")
 
     def secret_seed(self, game: int) -> int:
         """Seed for game n's secret: different per game, fixed per (seed, game)."""
@@ -103,6 +111,8 @@ class DuelBotClient:
                 await send({"type": "secret", "word": chosen})
             elif kind == "secret_set":
                 secret = msg["word"]
+                if game is not None:  # mid-game: a swap
+                    game.secret = secret
             elif kind == "start":
                 game = DuelGameRecord(int(msg["game"]), list(msg["players"]), msg["first"],
                                       secret if secret is not None else chosen)
@@ -113,8 +123,16 @@ class DuelBotClient:
                 game.history.append(self._entry(game, msg))
             elif kind == "turn":
                 if game is not None and msg.get("to_move") == self.name:
-                    move = await asyncio.to_thread(
-                        self.bot.next_move, game.secret, tuple(game.history))
+                    if self.power_ups:
+                        move, smoke = await asyncio.to_thread(
+                            self.bot.next_action, game.secret, tuple(game.history),
+                            not game.smoked)
+                    else:
+                        move, smoke = await asyncio.to_thread(
+                            self.bot.next_move, game.secret, tuple(game.history)), False
+                    if smoke:
+                        game.smoked = True
+                        await send({"type": "smoke"})
                     await send({"type": "guess", "word": move})
             elif kind == "game_over":
                 if game is not None:
@@ -138,7 +156,10 @@ class DuelBotClient:
             p = pats.get(owner)
             return None if p is None else int(p)
 
-        return (msg["word"], pattern(self.name), pattern(opponent))
+        mine = pattern(self.name)
+        if msg.get("smoked") and msg.get("by") == self.name:
+            mine = None  # our own smoked guess: the opponent never saw this pattern
+        return (msg["word"], mine, pattern(opponent))
 
 
 # ------------------------------------------------------------------ the server's entry point
