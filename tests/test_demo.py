@@ -289,7 +289,7 @@ def test_showcase_plays_each_demo_by_itself(n, bot_words, places):
     assert rules.feedback("scapa", "macho") != catch_bug.buggy_feedback("scapa", "macho")
 
 
-@pytest.mark.parametrize("mode", ["bot", "friend"])
+@pytest.mark.parametrize("mode", ["bot", "friend", "demo"])
 def test_showcase_double_edge_buttons_start_the_real_duel_server(mode, words, table):
     """python -m demo.showcase: a Double Edge button starts game/duel_server.py on a free port
     (bot mode starts the DuelBot), the link serves the duel page, and a match plays to the end."""
@@ -307,11 +307,13 @@ def test_showcase_double_edge_buttons_start_the_real_duel_server(mode, words, ta
     try:
         with urllib.request.urlopen(show.url, timeout=5) as r:
             hub = r.read().decode()
-        assert 'data-duel="bot"' in hub and 'data-duel="friend"' in hub
+        assert all(f'data-duel="{m}"' in hub for m in ("bot", "friend", "demo"))
         with urllib.request.urlopen(f"{show.url}/duel/{mode}", timeout=30) as r:
             url = json.load(r)["url"]
         live = show.current
-        assert url == f"http://localhost:{live.port}/duel?hub={show.url}"  # host of the hub link
+        # host of the hub link; demo 4 asks the page to play itself, one game against the bot
+        auto = "&auto=1" if mode == "demo" else ""
+        assert url == f"http://localhost:{live.port}/duel?hub={show.url}{auto}"
         with urllib.request.urlopen(url, timeout=5) as r:
             assert "DOUBLE EDGE" in r.read().decode()
 
@@ -320,7 +322,7 @@ def test_showcase_double_edge_buttons_start_the_real_duel_server(mode, words, ta
 
         async def play():
             me = DuelBotClient(player, name="you", seed=5)
-            if mode == "bot":
+            if mode in ("bot", "demo"):
                 return [await asyncio.wait_for(me.play(ws), 60)]
             friend = DuelBotClient(player, name="friend", seed=6)
             a = asyncio.create_task(me.play(ws))
@@ -328,8 +330,9 @@ def test_showcase_double_edge_buttons_start_the_real_duel_server(mode, words, ta
             return await asyncio.wait_for(asyncio.gather(a, friend.play(ws)), 60)
 
         for res in asyncio.run(play()):
-            assert res.invalid == [] and res.match is not None and len(res.games) == DUEL_GAMES
-            if mode == "bot":
+            assert res.invalid == [] and res.match is not None
+            assert len(res.games) == (1 if mode == "demo" else DUEL_GAMES)
+            if mode in ("bot", "demo"):
                 assert "bot" in res.games[0].players
     finally:
         show.close()

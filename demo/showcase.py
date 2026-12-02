@@ -10,7 +10,8 @@ opens the usual race page. The page plays your side by itself: it types a script
 of guesses one letter at a time, so you can watch the whole demo without typing.
 Only one race runs at a time; starting a demo stops the one before it.
 
-The page also has two Double Edge buttons. Each starts Tony's real duel server
+The page also has a self-playing Double Edge demo (/duel/demo: one game against the bot, the
+page plays your side and shows Smoke, Probe and Swap with captions) and two Double Edge buttons. Each starts Tony's real duel server
 (game/duel_server.py) on a free port, in bot mode (the server starts the DuelBot) or friend
 mode (a second person opens the same link), and opens its /duel page, where you play.
 """
@@ -111,11 +112,11 @@ class Showcase:
             self.current = live
             return live
 
-    def start_duel(self, opponent: str) -> LiveDuel:
+    def start_duel(self, opponent: str, games: int = DUEL_GAMES) -> LiveDuel:
         with self._lock:
             if self.current is not None:
                 self.current.stop()
-            live = LiveDuel(opponent, host=self.host)
+            live = LiveDuel(opponent, host=self.host, games=games)
             live.start()
             self.current = live
             return live
@@ -140,14 +141,17 @@ class Showcase:
                                           "application/json")
                     url = f"http://localhost:{live.port}/?name={NAME}&auto=1"
                     return self._send(200, json.dumps({"url": url}).encode(), "application/json")
-                if path in ("/duel/bot", "/duel/friend"):
+                if path in ("/duel/bot", "/duel/friend", "/duel/demo"):
+                    # demo: one game against the bot; the page plays itself (?auto=1)
+                    demo = path == "/duel/demo"
                     try:
-                        live = showcase.start_duel(path[6:])
+                        live = (showcase.start_duel("bot", games=1) if demo
+                                else showcase.start_duel(path[6:]))
                     except OSError as e:
                         return self._send(500, json.dumps({"error": str(e)}).encode(),
                                           "application/json")
                     host = self.headers.get("Host", "localhost").rsplit(":", 1)[0]
-                    url = f"http://{host}:{live.port}/duel?hub={showcase.url}"
+                    url = f"http://{host}:{live.port}/duel?hub={showcase.url}" + ("&auto=1" if demo else "")
                     return self._send(200, json.dumps({"url": url}).encode(), "application/json")
                 self._send(404, b"not found\n", "text/plain")
 

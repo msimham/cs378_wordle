@@ -96,6 +96,9 @@
   .powers button.used { text-decoration: line-through; opacity: .5; }
   .powers button.armed { border-color: var(--ok); color: var(--ok); }
   #pwpanel { margin-top: 8px; font-size: 13px; }
+  #demonote { border-left: 3px solid var(--ok); padding: 10px 14px; margin: 0 0 14px; font-size: 14px; line-height: 1.5; }
+  #demonote b.step { color: var(--ok); margin-right: 6px; }
+  .powers button.hint { outline: 2px solid var(--ok); outline-offset: 2px; }
   #pwpanel .opts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; max-height: 120px; overflow-y: auto; }
   #pwpanel .opts button { font-size: 12px; padding: 3px 8px; text-transform: uppercase; }
   #pwpanel input { width: 3.2em; text-transform: uppercase; text-align: center; font-size: 16px; }
@@ -147,6 +150,7 @@
   <div class="hr"><a id="hub" class="hidden" style="color:inherit;margin-right:12px;font-size:13px">← all demos</a><span id="right"></span><button id="palette" title="Toggle color palette">colors</button></div>
 </header>
 <main>
+  <div id="demonote" class="panel hidden"></div>
   <section id="join">
     <p class="cap">Your name</p>
     <form id="joinform" class="form" style="max-width:360px"><input id="name" placeholder="your name" maxlength="12" autofocus>
@@ -273,6 +277,32 @@ function narrow(list, word, pat) { return list.filter(a => feedback(word, a) ===
 function swapOptions(secret, shown, probes) {
   return ANSWERS.filter(a => a !== secret && shown.every(([g, p]) => feedback(g, a) === p)
     && probes.every(l => a.includes(l) === secret.includes(l)));
+}
+// Answers their word can still be, from what you saw: patterns on it (not smoked) and your probes.
+function theirCandidates(turns, opp, myProbes) {
+  return ANSWERS.filter(a => turns.every(t => t.kind !== "guess" || t.p[opp] === null || feedback(t.word, a) === t.p[opp])
+    && myProbes.every(([l, present]) => a.includes(l) === present));
+}
+// The candidate that splits the candidates into the most groups (a simple, decent guesser).
+function splitBest(cands) {
+  if (cands.length <= 2) return cands[0];
+  const pool = cands.length > 300 ? cands.filter((_, i) => i % Math.ceil(cands.length / 300) === 0) : cands;
+  let best = cands[0], most = -1;
+  for (const g of pool) {
+    const n = new Set(cands.map(a => feedback(g, a))).size;
+    if (n > most) { most = n; best = g; }
+  }
+  return best;
+}
+// The letter whose yes/no answer splits the candidates most evenly.
+function probeLetter(cands, asked) {
+  let best = "e", score = -1;
+  for (const l of "abcdefghijklmnopqrstuvwxyz") {
+    if (asked.includes(l)) continue;
+    const yes = cands.filter(a => a.includes(l)).length, s = Math.min(yes, cands.length - yes);
+    if (s > score) { score = s; best = l; }
+  }
+  return best;
 }
 function recordGuess(hist, m, me, opp) {
   hist.push({ by: m.by, word: m.word, you: m.public_candidates[me], them: m.public_candidates[opp] });
@@ -613,6 +643,104 @@ $("pwpanel").onclick = e => {
   }
 };
 $("pwpanel").onkeydown = e => { if (e.key === "Enter" && e.target.id === "probeletter") { e.preventDefault(); $("probego").click(); } e.stopPropagation(); };
+// ---- ?auto=1 (the showcase's power-ups demo): the page plays your side by itself, slowly,
+// and explains each power-up as it uses it. Your own clicks still work but aren't needed.
+const AUTO = new URLSearchParams(location.search).has("auto");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const READ = 4200, PAUSE = 1800, TYPE = 320;  // ms: time to read a caption, a beat, a letter
+function note(step, html) { $("demonote").innerHTML = (step ? `<b class="step">${step}</b>` : "") + html; $("demonote").classList.remove("hidden"); }
+function hint(k) { for (const x of ["smoke", "probe", "swap"]) $("pw-" + x).classList.toggle("hint", x === k); }
+async function myMove() { while (!S.over && (!myTurn() || S.pending)) await sleep(120); return !S.over; }
+async function typeGuess(word) {
+  for (const ch of word) { key(ch); await sleep(TYPE); }
+  await sleep(PAUSE / 2); key("Enter");
+  while (S.pending) await sleep(80);
+}
+async function autoplay() {
+  const SECRET = "crane";
+  note("Demo", "This demo plays itself, slowly, against the real bot. Watch for the three power-ups: " +
+    "<b>Smoke</b>, <b>Probe</b> and <b>Swap</b>. Each can be used once per game.");
+  await sleep(READ);
+  connect("you");
+  while (S.phase !== "choose") await sleep(100);
+  note("Your secret", "You hide <b>CRANE</b>. The bot hides a word too; you hunt each other's.");
+  await sleep(PAUSE);
+  for (const ch of SECRET) { $("secret").value += ch; drawExposure(); await sleep(TYPE); }
+  await sleep(PAUSE); $("secretform").requestSubmit();
+  while (S.phase !== "play") await sleep(100);
+
+  // 1. Smoke + a guess
+  if (!(await myMove())) return;
+  note("1 · Smoke", "Every guess shows colors on <b>both</b> words, so your guesses give your own word away. " +
+    "<b>Smoke</b> hides your next guess's colors on <i>your</i> word from the bot. It doesn't use your turn.");
+  hint("smoke"); await sleep(READ);
+  power("smoke"); while (!S.armed) await sleep(80);
+  hint(null);
+  note("1 · Smoke", "Smoke is on. Now guess <b>SLATE</b>. You still see its colors on both words (tiles: theirs, " +
+    "small squares: yours). The bot sees the colors on its own word only; on its screen your squares are blank.");
+  await sleep(PAUSE); await typeGuess("slate");
+  note("1 · Smoke", "Done: the bot learned nothing about CRANE from SLATE. Your word's count didn't move.");
+  await sleep(READ);
+
+  // 2. Probe
+  if (!(await myMove())) return;
+  let myProbes = S.turns.filter(t => t.kind === "probe" && t.by === S.name).map(t => [t.letter, t.present]);
+  let cands = theirCandidates(S.turns, S.opp, myProbes);
+  const letter = probeLetter(cands, myProbes.map(x => x[0]).concat([..."slate"]));
+  note("2 · Probe", `<b>Probe</b> asks whether one letter is in their word. Only you hear the answer. It uses your turn ` +
+    `but not one of your 7 guesses. ${cands.length} words still fit theirs; asking about <b>${UP(letter)}</b> splits them most evenly.`);
+  hint("probe"); await sleep(READ);
+  $("pw-probe").click(); await sleep(PAUSE);
+  $("probeletter").value = letter; await sleep(PAUSE);
+  $("probego").click();
+  while (!S.pw.probe && !S.over) await sleep(80);
+  hint(null);
+  myProbes = S.turns.filter(t => t.kind === "probe" && t.by === S.name).map(t => [t.letter, t.present]);
+  const after = theirCandidates(S.turns, S.opp, myProbes).length;
+  note("2 · Probe", `${UP(letter)} is <b>${myProbes[0][1] ? "in" : "not in"}</b> their word: ${cands.length} → ${after} words left, ` +
+    `and the bot learned nothing about yours.`);
+  await sleep(READ);
+
+  // 3. Swap
+  if (!(await myMove())) return;
+  const opts = swapOptions(S.mySecret, S.shownMine, S.oppProbes), nMine = S.cands[S.name];
+  note("3 · Swap", `The bot's guesses have narrowed CRANE down to <b>${fmt(nMine)}</b> words. <b>Swap</b> trades your word for ` +
+    `another answer that fits every color the bot has seen (and any letter it probed), so nothing it learned becomes false. ` +
+    `It uses your turn, not a guess. The page lists the ${opts.length} choices.`);
+  hint("swap"); await sleep(READ);
+  $("pw-swap").click(); await sleep(READ);
+  const pick = opts[Math.floor(opts.length / 2)];
+  if (pick) {
+    const b = $("pwpanel").querySelector(`[data-swap="${pick}"]`);
+    if (b) { b.scrollIntoView({ block: "nearest" }); b.classList.add("hint"); }
+    await sleep(PAUSE);
+    power("swap", { word: pick });
+    while (!S.pw.swap && !S.over) await sleep(80);
+    hint(null);
+    note("3 · Swap", `Your word is now <b>${UP(pick)}</b>. The bot is told you swapped, not to what. It still has the same ` +
+      `${fmt(nMine)} words to sort through, but if it was about to guess CRANE, that guess no longer wins.`);
+  } else {
+    hint(null); S.panel = null; render();
+    note("3 · Swap", "No other answer fits what the bot has seen, so there's nothing to swap to.");
+  }
+  await sleep(READ);
+
+  // 4. Plain guessing to the end
+  const botSmoked = S.turns.some(t => t.kind === "guess" && t.by === S.opp && t.smoked);
+  note("Then", "All three power-ups are used. From here it's ordinary guessing: the page guesses words that can still be theirs." +
+    (botSmoked ? " (The bot used Smoke too: its smoked guess shows dashed tiles, because you can't see its colors on its word.)" : ""));
+  while (await myMove()) {
+    myProbes = S.turns.filter(t => t.kind === "probe" && t.by === S.name).map(t => [t.letter, t.present]);
+    cands = theirCandidates(S.turns, S.opp, myProbes);
+    await sleep(PAUSE);
+    await typeGuess(splitBest(cands));
+  }
+  while (S.phase !== "over") await sleep(100);
+  note("Done", `${esc($("info").textContent.replace(/^Game · /, ""))}. That's Double Edge with power-ups: go back to ` +
+    `<b>all demos</b> to play the bot yourself.`);
+}
+if (AUTO) autoplay();
+
 setInterval(() => {
   if (S.phase === "choose") {
     const live = !$("secret").disabled;

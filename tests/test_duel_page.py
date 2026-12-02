@@ -53,3 +53,22 @@ def test_swap_options_match_the_core():
     shown = [[t.word, t.shown("alice")] for t in d.turns if t.shown("alice") is not None]
     got = run_pure(f'swapOptions("crane", {json.dumps(shown)}, ["r"])')
     assert got == d.swap_options("alice") and got  # a non-empty, identical list
+
+
+def test_their_candidates_match_the_cores_public_count_and_use_probes():
+    """theirCandidates (demo 4's guesser) agrees with Duel.public_candidates, then a probe."""
+    d = Duel({"alice": "crane", "bob": "whelp"}, "alice")
+    for who, word in (("alice", "moist"), ("bob", "slate"), ("alice", "dough")):
+        d.guess(who, word, 1)
+    turns = [{"kind": "guess", "word": t.word, "p": {"bob": t.shown("bob")}} for t in d.turns]
+    got = run_pure(f'[theirCandidates({json.dumps(turns)}, "bob", []), '
+                   f'theirCandidates({json.dumps(turns)}, "bob", [["w", false]])]')
+    assert len(got[0]) == d.public_candidates("bob") and "whelp" in got[0]
+    assert got[1] == [w for w in got[0] if "w" not in w]
+
+
+def test_demo_guessers_pick_from_the_candidates():
+    got = run_pure('[splitBest(["whelp","wheel","shelf"]), splitBest(["abbey"]), '
+                   'probeLetter(["crane","crate","grape","shape"], [])]')
+    assert got[0] in ("whelp", "wheel", "shelf") and got[1] == "abbey"
+    assert got[2] in "cgsrhtnp"  # a letter in some words but not all (a, e are in all four)

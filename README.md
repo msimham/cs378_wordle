@@ -47,6 +47,7 @@ The first page has a button for each thing you can do:
 | button | what happens |
 |---|---|
 | **Watch demo 1 / 2 / 3** | a Wordle Race demo plays itself against the real bot (see [Demo](#demo)) |
+| **Watch demo 4** (Double Edge) | one game against the real bot that plays itself slowly: it uses Smoke, then Probe, then Swap, with a caption explaining each |
 | **Play vs bot** (Double Edge) | starts the duel server with the careful DuelBot; enter your name, pick a secret word, and take turns guessing its word |
 | **Play vs friend** (Double Edge) | starts a duel server for two people; you join, and your friend opens the same link |
 
