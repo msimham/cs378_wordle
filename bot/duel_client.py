@@ -13,6 +13,11 @@ In bot mode, game/duel_server.py starts it in the same process:
     asyncio.create_task(run_duel_bot(url, name="bot", style="careful", seed=seed))
 
 Standalone: python -m bot.duel_client --server ws://localhost:8765 [--style plain|careful]
+            [--vocab scowl60|answers]
+
+By default the bot plays with a person's vocabulary (vocab="scowl60", DECISIONS.md D7): it
+treats every everyday English word (SCOWL 60 ∪ the answers) as a possible secret and guesses
+only from them. vocab="answers" is the stronger bot that knows the exact answer list.
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from bot.duel import STYLES, DuelPlayer
+from bot.wordlists import VOCABS
 
 log = logging.getLogger(__name__)
 
@@ -137,25 +143,29 @@ class DuelBotClient:
 
 # ------------------------------------------------------------------ the server's entry point
 
-_BOTS: dict[str, DuelPlayer] = {}  # one warmed-up bot per style, shared (it is stateless)
+DEFAULT_VOCAB = "scowl60"
+_BOTS: dict[tuple[str, str], DuelPlayer] = {}  # one warmed-up bot per (style, vocab); stateless
 
 
-def _build(style: str) -> DuelPlayer:
-    if style not in _BOTS:
+def _build(style: str, vocab: str = DEFAULT_VOCAB) -> DuelPlayer:
+    if (style, vocab) not in _BOTS:
         from bot.factory import BotSpec, make_bot
 
-        bot = make_bot(BotSpec(kind="duel", leak_weight=STYLES[style]))
+        pool = "all" if vocab == "answers" else "vocab"
+        bot = make_bot(BotSpec(kind="duel", leak_weight=STYLES[style], vocab=vocab, pool=pool))
         bot.next_move(bot.choose_secret(0), [])  # warm up: the opening gains, ~1 s
-        _BOTS[style] = bot
-    return _BOTS[style]
+        _BOTS[style, vocab] = bot
+    return _BOTS[style, vocab]
 
 
 async def run_duel_bot(url: str, *, name: str = "bot", style: str = "careful",
-                       seed: int = 0) -> None:
+                       seed: int = 0, vocab: str = DEFAULT_VOCAB) -> None:
     """Join the duel server at `url` as a bot and play until `results` (INTERFACES.md §5)."""
     if style not in STYLES:
         raise ValueError(f"unknown style {style!r}; choose from {sorted(STYLES)}")
-    bot = await asyncio.to_thread(_build, style)
+    if vocab not in VOCABS:
+        raise ValueError(f"unknown vocab {vocab!r}; choose from {list(VOCABS)}")
+    bot = await asyncio.to_thread(_build, style, vocab)
     await DuelBotClient(bot, name=name, seed=seed).play(url)
 
 
@@ -165,10 +175,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--name", default="bot")
     ap.add_argument("--style", choices=sorted(STYLES), default="careful")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--vocab", choices=list(VOCABS), default=DEFAULT_VOCAB,
+                    help="scowl60: a person's vocabulary (default); answers: knows the answer list")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
     try:
-        asyncio.run(run_duel_bot(args.server, name=args.name, style=args.style, seed=args.seed))
+        asyncio.run(run_duel_bot(args.server, name=args.name, style=args.style, seed=args.seed,
+                                 vocab=args.vocab))
     except (OSError, DuelRefused) as e:
         print(f"duel bot: {e}", file=sys.stderr)
         return 1

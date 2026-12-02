@@ -168,6 +168,51 @@ Double Edge (docs/double_edge_design.md §I.8). Filled in by Tony in phase 3.
 
 ---
 
+## D7. What the duel bot knows: the answer list, or a person's vocabulary (owner: B)
+
+**Question.** The game draws secrets from Wordle's 2,315 answers and accepts any of the 12,972
+legal guesses, for everyone. Should the bot also *know* those 2,315, and guess with words
+like SOARE that few people know? A regular NYT Wordle player knows neither the list nor
+those words. They know "it'll be an everyday word".
+
+**Options.**
+- `answers`: possible secrets are exactly the 2,315 answers, and the bot guesses from all
+  12,972 words (the race bot's setup, D2).
+- `scowl60`: possible secrets and guesses are SCOWL size 60, the standard spell-check
+  dictionary (`data/scowl60.txt`, 5,054 legal words), plus the 60 answers SCOWL lacks (ADMIN,
+  CYBER, DONUT…), so every real answer is still possible: 5,114 words. The bot can't tell
+  which of them are answers, and the decoys include PANDA, OASIS and LAWNS.
+
+**Evidence** (`python -m bench.vocab --out results/duel_vocab.json`, branch
+`human-vocab-bot` off 033a134):
+
+| vocab | plain Wordle avg | total | max | >6 | opener | move p95 |
+|---|---|---|---|---|---|---|
+| answers | 3.4644 | 8,020 | 6 | 0 | soare | 0.02 ms |
+| scowl60 | 3.6328 | 8,410 | 6 | 0 | tares | 4.7 ms |
+
+| duel, 600 games each (300 answer pairs, each bot first once) | answers wins | scowl60 wins | avg points answers / scowl60 |
+|---|---|---|---|
+| careful (λ = 1) | **60.2 %** | 39.8 % | 16.32 / 12.69 |
+| plain (λ = 0) | **59.0 %** | 41.0 % | 17.87 / 14.23 |
+
+- Knowing the list is worth about 60/40 head to head, and 0.17 guesses per Wordle game.
+- The `scowl60` bot is still a strong player: it never needs more than 6 guesses.
+- Building it surfaced a bug in the careful style: with two candidates left and every
+  splitting guess leaking more than it gained, a guess that tells it nothing scored 0 and
+  won, so the bot stalled (ABBEY, ABIDE, ABLED… with DONUT/DONGS left). Fixed: no blank
+  guesses while a useful one exists (`bot/duel.py`; regression test in `tests/test_vocab.py`).
+
+**Decision: `scowl60` for the bot that plays people** (`run_duel_bot`, `python -m
+bot.duel_client`, the server's bot mode). The game's rules are unchanged. The bot keeps the
+better *reasoning* (exact entropy and leak) but has a person's *knowledge*. `vocab="answers"`
+remains as the harder opponent (`--vocab answers`).
+
+**Cost accepted.** A 66 MB pattern table (12,972 × 5,114, built once in about 4 s, cached in
+`.cache/`), and moves about 5 ms instead of 0.02 ms at p95.
+
+---
+
 ## Smaller decisions (one line each; rationale in the design doc)
 
 - **The pattern table is built by the bot side (B)**, not A as the proposal listed. Only the

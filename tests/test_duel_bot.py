@@ -323,8 +323,10 @@ def test_client_keeps_hidden_patterns_as_none_and_raises_on_error(duel_bots):
 
 def test_run_duel_bot_has_the_agreed_signature():
     sig = inspect.signature(run_duel_bot)
-    assert list(sig.parameters) == ["url", "name", "style", "seed"]
+    # vocab was added after the server was written; it has a default, so the server's call
+    # start_bot(url, name=, style=, seed=) still works (INTERFACES.md §5, DECISIONS.md D7)
+    assert list(sig.parameters) == ["url", "name", "style", "seed", "vocab"]
     assert {k: p.default for k, p in sig.parameters.items() if k != "url"} == {
-        "name": "bot", "style": "careful", "seed": 0}
+        "name": "bot", "style": "careful", "seed": 0, "vocab": "scowl60"}
     assert all(p.kind is p.KEYWORD_ONLY for k, p in sig.parameters.items() if k != "url")
     assert inspect.iscoroutinefunction(run_duel_bot)

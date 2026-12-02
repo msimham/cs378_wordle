@@ -231,7 +231,8 @@ msg["patterns"][my_name], msg["patterns"][their_name])`.
 
 ```python
 # bot/duel_client.py
-async def run_duel_bot(url: str, *, name: str = "bot", style: str = "careful", seed: int = 0) -> None
+async def run_duel_bot(url: str, *, name: str = "bot", style: str = "careful", seed: int = 0,
+                       vocab: str = "scowl60") -> None
 ```
 
 `game/duel_server.py` calls it as a task when the human's `join` arrives:

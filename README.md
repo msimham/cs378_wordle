@@ -274,7 +274,10 @@ has more possible answers wins. Each player has a 120-second chess clock.
 opponent's word, and exactly how much it would give away about its own word. It comes in
 two styles. **Plain** ignores what it gives away and plays like the race bot. **Careful**
 avoids giving its own word away. How careful it should be is decision D5, measured by a
-tournament in phase 3.
+tournament in phase 3. When it plays a person it doesn't know Wordle's answer list. Its possible words and
+its guesses come from the standard English dictionary (SCOWL 60, plus the answers it lacks),
+like a regular player. Knowing the list would win it about 60 % of games against itself
+(DECISIONS.md D7, `python -m bench.vocab`).
 
 ```bash
 python -m demo.duel --example     # the worked example from the design: CRANE vs WHELP
@@ -307,7 +310,8 @@ duel tests in `tests/test_checks.py`.
 | `python -m checks allpairs selby ranker` | runs the bot side's checks on the game's code |
 | `python -m checks duel` | Double Edge: the game's rules against the bot side's copy |
 | `python -m game.duel_server --seed 1 --opponent bot\|friend` | the Double Edge server alone; the page is at `/duel` |
-| `python -m bot.duel_client --server ws://localhost:8765 [--style plain\|careful]` | the Double Edge bot joins a duel like any player |
+| `python -m bot.duel_client --server ws://localhost:8765 [--style plain\|careful] [--vocab scowl60\|answers]` | the Double Edge bot joins a duel like any player |
+| `python -m bench.vocab` | Double Edge: the bot with vs without the answer list (D7, ~3 min) |
 | `python -m game.compare_rules [--live 25]` | races the bot against a perfect and a random player under both winner rules (DECISIONS.md D3) |
 | `python -m checks mutation` | runs the validation-method study (about 1 min) |
 | `pytest` / `pytest -m slow` | runs all fast tests (about 12 s) / the full-benchmark regression tests |

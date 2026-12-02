@@ -1,0 +1,74 @@
+{
+ "solve": {
+  "answers": {
+   "avg": 3.4644,
+   "total": 8020,
+   "max": 6,
+   "over6": 0,
+   "dist": {
+    "2": 44,
+    "3": 1217,
+    "4": 990,
+    "5": 63,
+    "6": 1
+   },
+   "opener": "soare",
+   "move_p95_ms": 0.02
+  },
+  "scowl60": {
+   "avg": 3.6328,
+   "total": 8410,
+   "max": 6,
+   "over6": 0,
+   "dist": {
+    "2": 32,
+    "3": 920,
+    "4": 1231,
+    "5": 130,
+    "6": 2
+   },
+   "opener": "tares",
+   "move_p95_ms": 4.72
+  }
+ },
+ "duel": {
+  "careful": {
+   "games": 600,
+   "wins": {
+    "answers": 361,
+    "scowl60": 239,
+    "draw": 0
+   },
+   "win_pct": {
+    "answers": 60.2,
+    "scowl60": 39.8
+   },
+   "reasons": {
+    "solved": 600
+   },
+   "avg_points": {
+    "answers": 16.32,
+    "scowl60": 12.69
+   }
+  },
+  "plain": {
+   "games": 600,
+   "wins": {
+    "answers": 354,
+    "scowl60": 246,
+    "draw": 0
+   },
+   "win_pct": {
+    "answers": 59.0,
+    "scowl60": 41.0
+   },
+   "reasons": {
+    "solved": 600
+   },
+   "avg_points": {
+    "answers": 17.87,
+    "scowl60": 14.23
+   }
+  }
+ }
+}

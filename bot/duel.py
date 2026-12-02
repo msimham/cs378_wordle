@@ -19,7 +19,17 @@ With leak_weight == 0 and |C_mine| > 1 the bot picks exactly what GreedyBot pick
 same candidates: the same pool, partition, scorer and tie-break, and no leak term at all
 (not "0 * leak", so the scores are bit-identical).
 
-The bot never guesses a word already played (design §I.4.1).
+The bot never guesses a word already played (design §I.4.1), nor, when some guess would
+tell it something about the opponent's word, a guess that tells it nothing (gain 0). With
+λ > 0 such a "blank" guess scores exactly 0 and leaks nothing, so it beat every useful
+guess once each useful one leaked more than it gained: the bot stalled, playing ABBEY,
+ABIDE, ABLED… with DONUT/DONGS left (found with vocab="scowl60"; tests/test_vocab.py).
+
+Vocabulary: C_theirs and C_mine range over `words.answers`. With the default lists that is
+the game's 2,315 answers. With vocab="scowl60" it is SCOWL 60 ∪ the answers (about 5,100
+everyday words): the bot treats every one as a possible secret and, with pool="vocab",
+guesses only from them, like a regular player who doesn't know the answer list. The game's
+own rules are unchanged; only `secret_words` (the bot's own secret) must be real answers.
 
 Stateless like GreedyBot: every call rebuilds both candidate sets from the history. The memo
 is keyed by (my_secret, history) and caches a pure function.
@@ -87,6 +97,7 @@ class DuelBot:
         *,
         leak_weight: float = 0.0,
         memo_size: int = 50_000,
+        secret_words: Sequence[str] | None = None,
     ) -> None:
         if not (math.isfinite(leak_weight) and leak_weight >= 0):
             raise ValueError(f"leak_weight must be a finite number >= 0, got {leak_weight!r}")
@@ -98,6 +109,10 @@ class DuelBot:
         self._scorer = scorer
         self.leak_weight = float(leak_weight)
         self._col = {a: i for i, a in enumerate(words.answers)}
+        # The game's answers: what the bot may hide. Default: its own candidate list.
+        self._secret_words = tuple(sorted(secret_words)) if secret_words else words.answers
+        if missing := [w for w in self._secret_words if w not in self._col]:
+            raise ValueError(f"secret words outside the bot's vocabulary: {missing[:5]}")
         self._memo_size = memo_size
         self._memo: dict[tuple, str] = {}
         self._opening_gain: NDArray[np.float64] | None = None  # gain with nothing shown
@@ -107,7 +122,7 @@ class DuelBot:
     def choose_secret(self, seed: int) -> str:
         """A seeded pick from the answers: SHA-256 of the seed, no random generator."""
         digest = hashlib.sha256(f"duel-secret|{seed}".encode()).digest()
-        answers = self._words.answers
+        answers = self._secret_words
         return answers[int.from_bytes(digest[:8], "big") % len(answers)]
 
     def next_move(self, my_secret: str, history: DuelHistory) -> str:
@@ -146,7 +161,8 @@ class DuelBot:
         if self.leak_weight == 0 and len(cols_t) <= 2:
             return words.answers[cols_t[0]]  # GreedyBot's shortcut; equals the general rule
         rows = self._pool.rows(cols_t)
-        scores = self._gain(rows, cols_t, opening=not _shown(history, 2))
+        gain = self._gain(rows, cols_t, opening=not _shown(history, 2))
+        scores = gain
         if self.leak_weight != 0:
             scores = scores - self.leak_weight * self._leak(
                 self._col[my_secret], cols_m, rows)
@@ -156,6 +172,12 @@ class DuelBot:
         played = np.array([words.row_of(g) for g, _, _ in history], dtype=np.int32)
         if len(played):
             scores = np.where(np.isin(rows, played), -np.inf, scores)
+        # Never a blank guess while a useful one exists. With λ = 0 a blank scores 0 and a
+        # useful guess more, so this never changes a plain move.
+        if self.leak_weight != 0:
+            useful = gain > 0
+            if useful.any():
+                scores = np.where(useful, scores, -np.inf)
         is_cand_row = np.zeros(len(words.guesses), dtype=bool)
         is_cand_row[words.answer_rows[cols_t]] = True
         return words.guesses[pick_best(rows, scores, is_cand_row[rows])]
