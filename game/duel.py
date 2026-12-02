@@ -68,12 +68,15 @@ class Duel:
         return self._left[self.to_move] - (t - self._last_t)
 
     def _flagged(self, t: float) -> bool:
-        return self._outcome is None and self._running(t) < 0
+        return (self._outcome is None and self.to_move not in self._bots
+                and self._running(t) <= 0)
 
     def guess(self, player_id: str, word: str, t: float) -> DuelGuessResult:
         if player_id not in self._secrets:
             raise DuelError("unknown player")
-        if self.done(t):
+        if self._flagged(t):
+            self._flag()
+        if self._outcome is not None:
             raise DuelError("game over")
         if player_id != self.to_move:
             raise DuelError("not your turn")
@@ -81,6 +84,9 @@ class Duel:
         reason = rules.check_guess(word, [], False)
         if reason is not None:
             return DuelGuessResult(False, None, self._used(player_id), False, reason)
+        if player_id in self._bots and self._bot_seconds >= self._left[player_id]:
+            self._flag()
+            raise DuelError("game over")
         patterns = {p: rules.feedback(word, s) for p, s in self._secrets.items()}
         self._left[player_id] = self._running(t)
         if player_id in self._bots:
@@ -90,13 +96,16 @@ class Duel:
         solved = patterns[other] == rules.WIN
         if solved:
             self._outcome = Outcome(player_id, "solved")
-        elif self._left[player_id] < 0:
-            self._outcome = Outcome(other, "flag")
         elif self._used(player_id) == self._max and self._used(other) == self._max:
             self._outcome = self._defend()
         self.to_move = other
         self._last_t = t
         return DuelGuessResult(True, patterns, self._used(player_id), solved)
+
+    def _flag(self) -> None:
+        """The mover ran out of time: they lose, and their clock shows 0."""
+        self._left[self.to_move] = 0.0
+        self._outcome = Outcome(self._other(self.to_move), "flag")
 
     def _defend(self) -> Outcome:
         a, b = self._ids
@@ -108,9 +117,12 @@ class Duel:
     def drop(self, player_id: str, t: float) -> None:
         if player_id not in self._secrets:
             raise DuelError("unknown player")
-        if self.done(t):
+        if self._flagged(t):
+            self._flag()
+        if self._outcome is not None:
             return
-        self._left[self.to_move] = self._running(t)
+        if player_id == self.to_move:
+            self._left[player_id] = self._running(t)
         self._outcome = Outcome(self._other(player_id), "forfeit")
 
     def clocks(self, t: float) -> dict[str, float]:

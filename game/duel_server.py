@@ -48,6 +48,7 @@ class DuelServer:
         self.game_t0 = 0.0
         self.game_t = 0.0      # t at which the last game ended
         self.timer = None
+        self.bot_task = None
 
     # ---- sending ----
 
@@ -92,6 +93,13 @@ class DuelServer:
             self.conns[pid] = ws
             if msg.get("bot", False):
                 self.bots.add(msg["name"])
+            if self.opponent == "bot" and self.bot_task is None:  # the first join is the human's
+                start_bot = self.start_bot
+                if start_bot is None:
+                    from bot.duel_client import run_duel_bot as start_bot
+                url = f"ws://localhost:{ws.local_address[1]}"
+                self.bot_task = asyncio.create_task(
+                    start_bot(url, name="bot", style=self.bot_style, seed=self.seed))
             await self._send(ws, {"type": "joined", "player_id": pid,
                                   "max_guesses": self.max_guesses,
                                   "clock_seconds": float(self.clock_seconds),
@@ -259,22 +267,15 @@ class DuelServer:
 
     @contextlib.asynccontextmanager
     async def serving(self, host="localhost", port=0):
-        bot_task = None
         async with serve(self.handler, host, port, process_request=self.process_request) as srv:
             url = f"ws://{host}:{srv.sockets[0].getsockname()[1]}"
-            if self.opponent == "bot":
-                start_bot = self.start_bot
-                if start_bot is None:
-                    from bot.duel_client import run_duel_bot as start_bot
-                bot_task = asyncio.create_task(
-                    start_bot(url, name="bot", style=self.bot_style, seed=self.seed))
             try:
                 yield url
             finally:
-                if bot_task is not None:
-                    bot_task.cancel()
+                if self.bot_task is not None:
+                    self.bot_task.cancel()
                     with contextlib.suppress(BaseException):
-                        await bot_task
+                        await self.bot_task
                 if self.timer is not None:
                     self.timer.cancel()
                     with contextlib.suppress(BaseException):
