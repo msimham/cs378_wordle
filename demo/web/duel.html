@@ -132,7 +132,7 @@
 <body>
 <header>
   <div class="hl"><h1>DOUBLE EDGE</h1><span id="info"></span></div>
-  <div class="hr"><span id="right"></span><button id="palette" title="Toggle color palette">colors</button></div>
+  <div class="hr"><a id="hub" class="hidden" style="color:inherit;margin-right:12px;font-size:13px">← all demos</a><span id="right"></span><button id="palette" title="Toggle color palette">colors</button></div>
 </header>
 <main>
   <section id="join">
@@ -206,6 +206,8 @@
 </main>
 
 <script>
+{ const hub = new URLSearchParams(location.search).get("hub");  // set by python -m demo.showcase
+  if (hub && /^https?:\/\//.test(hub)) { const a = document.getElementById("hub"); a.href = hub; a.classList.remove("hidden"); } }
 const $ = id => document.getElementById(id);
 const S = { name: "", phase: "join", opp: "", maxG: 7, games: 1, game: 0, mySecret: "",
             turns: [], used: {}, cands: {}, toMove: null, clocks: {}, clockAt: 0,

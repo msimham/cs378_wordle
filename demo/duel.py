@@ -1,14 +1,14 @@
 """Double Edge demo: two secret words, one shared list of guesses, every guess cuts both ways.
 
-    python -m demo.duel                  # play the bot in your browser (needs Tony's server)
+    python -m demo.duel                  # play the bot in your browser
     python -m demo.duel --web            # the same
     python -m demo.duel --scripted       # no browser: two bots play a match and it prints
     python -m demo.duel --example        # no browser: the worked CRANE / WHELP game
 
---scripted and --example run today. They use the game's rules core (game/duel.py) when it
-is there, and otherwise the bot side's own copy of the rules (checks/ref_duel.py), and say
-which one they used. --web starts game/duel_server.py in bot mode and opens its page, so it
-needs Tony's half; until then it says so and exits.
+--scripted and --example use the game's rules core (game/duel.py), or the bot side's own
+copy of the rules (checks/ref_duel.py) if it is missing, and say which one they used. --web
+starts game/duel_server.py in bot mode and opens its page.
+The landing page `python -m demo.showcase` also has Double Edge buttons (bot or friend).
 """
 
 from __future__ import annotations

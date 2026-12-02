@@ -33,6 +33,11 @@ port (`demo/showcase.py`), and the race page types a fixed set of guesses for yo
 demo's `live_config()["autoplay"]`), so the demo plays itself. Every race page has
 replay and back-to-all-demos links.
 
+**Play Double Edge from the same page:** below the three demos are **Play vs bot** and
+**Play vs friend**. Each starts the real duel server (`game/duel_server.py`) on a free port
+and opens its `/duel` page; in bot mode the server starts the DuelBot. `python -m demo.duel`
+does the bot version directly (`--scripted` / `--example` print a match without a browser).
+
 Every claim also has a test (`tests/test_demo.py`, which also runs in `./check.sh`).
 
 ## 0. Setup (runnable code and setup instructions)

@@ -186,8 +186,9 @@ class Duel:
   `DuelError("game over")`, the mover loses with reason `"flag"`, and their clock shows 0.
   `done(t)` is also True once a person's clock has run out, even with no guess. A bot's
   clock doesn't run in real time, so a bot runs out only when it sends a guess.
-- `drop(player_id, t)`: the other player wins with reason `"forfeit"`. If it was a person's
-  turn, their clock is charged up to `t`. A bot is charged only per guess.
+- `drop(player_id, t)`: the other player wins with reason `"forfeit"`. Only the leaver's
+  clock is charged: if it was the leaver's turn and they are a person, up to `t`. The other
+  player's clock keeps what it had at the start of their turn. A bot is charged only per guess.
 - `public_candidates(owner)` = how many of `rules.ANSWERS` give the shown pattern for every
   guess in `turns`. It uses `game.rules` only, never `bot/`.
 - Score (design R9):

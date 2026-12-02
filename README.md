@@ -10,9 +10,10 @@ guesses wins. Equal guesses is a draw.
 - Decisions and evidence: [DECISIONS.md](DECISIONS.md)
 - Debugging story (symptom, cause, fix, check): [DEBUGGING.md](DEBUGGING.md)
 - Starting point, who built what, and agent use: [Starting point and credit](#starting-point-and-credit)
-- Demo: see [Demo](#demo) below, or `python -m demo.showcase` to watch all three in the browser
-- Second game mode, in progress: [Double Edge](#double-edge-second-game-mode). The design is in
-  [docs/double_edge_design.md](docs/double_edge_design.md).
+- **How to play:** see [How to play](#how-to-play) below. `python -m demo.showcase` opens a
+  page with a button for every demo and for Double Edge.
+- Second game mode (phase 1 playable): [Double Edge](#double-edge-second-game-mode). The
+  design is in [docs/double_edge_design.md](docs/double_edge_design.md).
 
 ## Setup and the one command
 
@@ -32,6 +33,39 @@ pip install -r requirements.txt
 5. Runs the benchmark twice, using the game's `feedback` as the referee.
 6. Fails if a run differs from the other run or from `results/`, totals fewer than 7,920
    guesses, takes more than 6 guesses, or doesn't beat the baseline.
+
+## How to play
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+python -m demo.showcase               # opens http://localhost:8765 (or --port 9000 if taken)
+```
+
+The first page has a button for each thing you can do:
+
+| button | what happens |
+|---|---|
+| **Watch demo 1 / 2 / 3** | a Wordle Race demo plays itself against the real bot (see [Demo](#demo)) |
+| **Play vs bot** (Double Edge) | starts the duel server with the careful DuelBot; enter your name, pick a secret word, and take turns guessing its word |
+| **Play vs friend** (Double Edge) | starts a duel server for two people; you join, and your friend opens the same link |
+
+**Two of us on two laptops:** start it with `python -m demo.showcase --host 0.0.0.0` on one
+laptop. Both open `http://<that laptop's IP>:8765` (find the IP with
+`ipconfig getifaddr en0` on macOS). One clicks **Play vs friend** and sends the link it
+opens (`http://<IP>:<port>/duel`) to the other. On one laptop, just open that link in a
+second tab. Only one demo or duel runs at a time: a new click stops the previous one, and
+every duel page has a **← all demos** link back.
+
+**Playing Double Edge:** pick a secret from the 2,315 answers (40 s, or one is picked for
+you). Turns alternate, 7 guesses and a 2-minute chess clock each. Every guess is colored on
+the opponent's word (the big tiles) *and* on yours (the small squares), and both of you see
+both. Guess their word first to win; if nobody does, the word with more answers still
+fitting wins. A match is 2 games from the page, each player moving first once.
+
+Without the landing page: `python -m demo.duel` (you vs the bot in the browser),
+`python -m game.duel_server --seed 1 --opponent friend` then open
+http://localhost:8765/duel in two tabs, or `python -m demo.race --web` for a Wordle Race.
 
 ## Demo
 
@@ -224,8 +258,10 @@ To play solo without a server, run `python -m game.tui`.
 
 ## Double Edge (second game mode)
 
-**Status: in progress (phase 1).** The bot side is merged. The game side (`game/duel.py`,
-`game/duel_server.py` and the page `demo/web/duel.html`, Tony) is still being built.
+**Status: phase 1 is playable.** The game side (`game/duel.py`, `game/duel_server.py` and
+the page `demo/web/duel.html`, Tony) and the bot side (`bot/duel.py`, `bot/duel_client.py`,
+`checks/ref_duel.py`, Mahitha) are merged and tested against each other. Power-ups (R7) are
+phase 2. To play, see [How to play](#how-to-play).
 
 **The game.** Two players each pick a secret word and try to guess the other's. There is
 one shared list of guesses, and players take turns adding to it. Every guess is colored on
@@ -243,21 +279,23 @@ tournament in phase 3.
 ```bash
 python -m demo.duel --example     # the worked example from the design: CRANE vs WHELP
 python -m demo.duel --scripted    # the plain bot plays the careful bot, 2 games
-python -m demo.duel               # you play the bot in the browser (needs the duel server)
+python -m demo.duel               # you play the bot in the browser
 ```
 
-`--scripted` and `--example` work now. Until `game/duel.py` is merged they use the bot
-side's own copy of the rules (`checks/ref_duel.py`), and they say so. The browser game needs
-Tony's duel server; until it is merged, `python -m demo.duel` says so and exits. Options:
+`--scripted` and `--example` use the game's rules (`game/duel.py`). Options:
 `--style plain|careful` (the bot you play), `--styles A B` (the two bots in `--scripted`),
 `--games N`, `--seed S`, `--host 0.0.0.0` (others on your network can join), `--port P`.
 
 **Checks.** `python -m checks duel` plays hundreds of random games through the game's rules
 and through the bot side's independent copy, and fails on any difference in the winner,
-the reason, the score or the counts of possible answers. It is in `./check.sh`, and it is
-skipped, with a message, until `game/duel.py` is merged. Tests: `tests/test_duel_bot.py`,
-`tests/test_duel_integration.py` (skipped until the server is merged),
-`tests/test_demo_duel.py`, and the duel tests in `tests/test_checks.py`.
+the reason, the score or the counts of possible answers. It is in `./check.sh`. On merging,
+it found 78 of 400 games where `game/duel.py` predated the settled clock rules (a clock at
+exactly 0, a bot whose charge uses up its time, and whose clock a forfeit charges). Tony
+fixed them in 5cffa91, and each now has a test in `tests/test_duel.py`. Tests: `tests/test_duel.py` and
+`tests/test_duel_server.py` (Tony), `tests/test_duel_bot.py`,
+`tests/test_duel_integration.py` (both bots through the real server, and bot mode),
+`tests/test_demo_duel.py`, the Double Edge showcase buttons in `tests/test_demo.py`, and the
+duel tests in `tests/test_checks.py`.
 
 ## Other commands
 
@@ -267,7 +305,8 @@ skipped, with a message, until `game/duel.py` is merged. Tests: `tests/test_duel
 | `python -m bench [--pool all\|candidates] [--bot random --seed N]` | plays all 2,315 answers and writes `results/*.json` |
 | `python -m bench.summary` | prints the evidence table |
 | `python -m checks allpairs selby ranker` | runs the bot side's checks on the game's code |
-| `python -m checks duel` | Double Edge: the game's rules against the bot side's copy (skipped until `game/duel.py` is merged) |
+| `python -m checks duel` | Double Edge: the game's rules against the bot side's copy |
+| `python -m game.duel_server --seed 1 --opponent bot\|friend` | the Double Edge server alone; the page is at `/duel` |
 | `python -m bot.duel_client --server ws://localhost:8765 [--style plain\|careful]` | the Double Edge bot joins a duel like any player |
 | `python -m game.compare_rules [--live 25]` | races the bot against a perfect and a random player under both winner rules (DECISIONS.md D3) |
 | `python -m checks mutation` | runs the validation-method study (about 1 min) |

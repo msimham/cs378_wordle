@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wordle Race: demos</title>
+<title>Wordle Race: demos and Double Edge</title>
 <style>
   :root { --bg: #121214; --panel: #1B1B1F; --border: #2A2A2E; --text: #E6E6E8;
           --muted: #9A9AA2; --green: #538D4E; --yellow: #B59F3B; --err: #F2A35E; }
@@ -30,6 +30,9 @@
   .card:nth-child(3) button { background: #B5653B; }
   button:disabled { opacity: .6; cursor: wait; }
   .err { color: var(--err); min-height: 1.5em; margin-top: 18px; }
+  h2.section { font-size: 15px; letter-spacing: 1px; color: var(--muted); margin: 36px 0 6px; }
+  .duel .card { border-top-color: #6C8EBF !important; }
+  .duel .card button { background: #4A6FA5 !important; }
 </style>
 </head>
 <body>
@@ -62,6 +65,25 @@
       <button data-demo="3">Watch demo 3</button>
     </div>
   </div>
+  <h2 class="section">DOUBLE EDGE · PLAY IT YOURSELF</h2>
+  <p class="lead">Each of you hides a word and hunts the other's. Turns alternate, and every
+    guess is colored on <b>both</b> words, so each guess also gives away part of your own.
+    7 guesses and a 2-minute clock each, 2 games per match.</p>
+  <div class="cards duel">
+    <div class="card">
+      <p class="n">DOUBLE EDGE</p><h2>Play the bot</h2>
+      <p>Starts the real duel server in bot mode. The careful DuelBot joins as your opponent:
+        it hunts your word while trying not to give its own away.</p>
+      <button data-duel="bot">Play vs bot</button>
+    </div>
+    <div class="card">
+      <p class="n">DOUBLE EDGE</p><h2>Play a friend</h2>
+      <p>Starts the duel server for two people and takes you to its page. Your friend opens the
+        same link (on one laptop: a second tab; on two laptops: start with
+        <code>--host 0.0.0.0</code> and use this laptop's IP).</p>
+      <button data-duel="friend">Play vs friend</button>
+    </div>
+  </div>
   <p class="err" id="err"></p>
 </main>
 <script>
@@ -79,6 +101,20 @@ async function play(n) {
   }
 }
 document.querySelectorAll("button[data-demo]").forEach(b => b.onclick = () => play(b.dataset.demo));
+async function duel(mode) {
+  const buttons = document.querySelectorAll("button");
+  buttons.forEach(b => b.disabled = true);
+  document.getElementById("err").textContent = "";
+  try {
+    const r = await (await fetch(`/duel/${mode}`, { cache: "no-store" })).json();
+    if (r.error) throw new Error(r.error);
+    location.href = r.url;
+  } catch (e) {
+    document.getElementById("err").textContent = `Couldn't start Double Edge: ${e.message}`;
+    buttons.forEach(b => b.disabled = false);
+  }
+}
+document.querySelectorAll("button[data-duel]").forEach(b => b.onclick = () => duel(b.dataset.duel));
 fetch("/demos.json", { cache: "no-store" }).then(r => r.json()).then(d => {
   for (const [n, words] of Object.entries(d)) document.getElementById("plays" + n).textContent = words.join(" ").toUpperCase();
 });

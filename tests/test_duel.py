@@ -291,6 +291,39 @@ def test_flag_loses_for_the_second_mover():
     assert (o.winner, o.reason) == ("alice", "flag")
 
 
+def test_a_clock_at_exactly_zero_has_run_out():
+    """INTERFACES §6: exactly 0 left counts as run out, and a guess then is too late."""
+    d = example_duel()
+    assert d.done(120)
+    with pytest.raises(DuelError):
+        d.guess("alice", "moist", 120)
+    assert (d.outcome(120).winner, d.outcome(120).reason) == ("bob", "flag")
+    assert d.clocks(120)["alice"] == 0
+
+
+def test_a_bot_whose_charge_is_at_least_its_time_left_runs_out_without_the_guess():
+    d = Duel({"alice": "crane", "bob": "whelp"}, "bob", bots=["bob"], bot_move_seconds=20,
+             clock_seconds=40)
+    d.guess("bob", "slate", 1)
+    d.guess("alice", "moist", 2)
+    with pytest.raises(DuelError):  # 20 s charge, 20 s left: out
+        d.guess("bob", "dough", 3)
+    assert len(d.turns) == 2
+    assert (d.outcome(3).winner, d.outcome(3).reason) == ("alice", "flag")
+    assert d.clocks(3)["bob"] == 0
+
+
+def test_drop_charges_only_the_leaver():
+    """Design R6: the leaver's clock is counted at the moment they left."""
+    stay = example_duel()
+    stay.drop("bob", 30)  # alice is moving; bob leaves
+    assert stay.clocks(30)["alice"] == pytest.approx(120)
+    assert (stay.outcome(30).winner, stay.outcome(30).reason) == ("alice", "forfeit")
+    leave = example_duel()
+    leave.drop("alice", 30)  # the mover leaves
+    assert leave.clocks(30)["alice"] == pytest.approx(90)
+
+
 def test_clock_seconds_is_configurable():
     d = example_duel(clock_seconds=30)
     assert d.clocks(0)["alice"] == pytest.approx(30)

@@ -287,3 +287,49 @@ def test_showcase_plays_each_demo_by_itself(n, bot_words, places):
     finally:
         show.close()
     assert rules.feedback("scapa", "macho") != catch_bug.buggy_feedback("scapa", "macho")
+
+
+@pytest.mark.parametrize("mode", ["bot", "friend"])
+def test_showcase_double_edge_buttons_start_the_real_duel_server(mode, words, table):
+    """python -m demo.showcase: a Double Edge button starts game/duel_server.py on a free port
+    (bot mode starts the DuelBot), the link serves the duel page, and a match plays to the end."""
+    import asyncio
+    import json
+    import urllib.request
+
+    from bot.duel_client import DuelBotClient
+    from bot.factory import BotSpec, make_bot
+    from demo.showcase import DUEL_GAMES, Showcase
+
+    show = Showcase("127.0.0.1", 0)
+    show.serve()
+    threading.Thread(target=show.http.serve_forever, daemon=True).start()
+    try:
+        with urllib.request.urlopen(show.url, timeout=5) as r:
+            hub = r.read().decode()
+        assert 'data-duel="bot"' in hub and 'data-duel="friend"' in hub
+        with urllib.request.urlopen(f"{show.url}/duel/{mode}", timeout=30) as r:
+            url = json.load(r)["url"]
+        live = show.current
+        assert url == f"http://localhost:{live.port}/duel?hub={show.url}"  # host of the hub link
+        with urllib.request.urlopen(url, timeout=5) as r:
+            assert "DOUBLE EDGE" in r.read().decode()
+
+        player = make_bot(BotSpec(kind="duel", leak_weight=1.0), words, table)
+        ws = f"ws://127.0.0.1:{live.port}"
+
+        async def play():
+            me = DuelBotClient(player, name="you", seed=5)
+            if mode == "bot":
+                return [await asyncio.wait_for(me.play(ws), 60)]
+            friend = DuelBotClient(player, name="friend", seed=6)
+            a = asyncio.create_task(me.play(ws))
+            await asyncio.sleep(0.05)
+            return await asyncio.wait_for(asyncio.gather(a, friend.play(ws)), 60)
+
+        for res in asyncio.run(play()):
+            assert res.invalid == [] and res.match is not None and len(res.games) == DUEL_GAMES
+            if mode == "bot":
+                assert "bot" in res.games[0].players
+    finally:
+        show.close()

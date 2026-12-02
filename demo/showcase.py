@@ -1,18 +1,24 @@
-"""Watch demos 1-3 play themselves in the browser.
+"""The landing page: watch demos 1-3 play themselves, or play Double Edge.
 
     python -m demo.showcase              # opens http://localhost:8765
     python -m demo.showcase --port 9000
+    python -m demo.showcase --host 0.0.0.0   # a friend on the same network can join a duel
 
 The page at http://localhost:8765 has one button per demo. A click starts that demo's real
 race (the race server and the bot, as in `python -m demo.race --web`) on a free port and
 opens the usual race page. The page plays your side by itself: it types a scripted list
 of guesses one letter at a time, so you can watch the whole demo without typing.
 Only one race runs at a time; starting a demo stops the one before it.
+
+The page also has two Double Edge buttons. Each starts Tony's real duel server
+(game/duel_server.py) on a free port, in bot mode (the server starts the DuelBot) or friend
+mode (a second person opens the same link), and opens its /duel page, where you play.
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import threading
 import webbrowser
@@ -26,6 +32,47 @@ from game import rules
 
 HUB_PAGE = Path(__file__).resolve().parent / "web" / "showcase.html"
 NAME = "you"
+DUEL_GAMES = 2  # a short match: each player moves first once
+
+
+class LiveDuel:
+    """game.duel_server.DuelServer on its own thread and event loop, until the match ends
+    or stop() is called."""
+
+    def __init__(self, opponent: str, *, seed: int = 0, host: str = "localhost",
+                 games: int = DUEL_GAMES) -> None:
+        from game.duel_server import DuelServer
+
+        self.server = DuelServer(seed, opponent=opponent, bot_style="careful", games=games)
+        self.host = host
+        self.port = 0
+        self._ready = threading.Event()
+        self._stop: asyncio.Event | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._error: BaseException | None = None
+        self._thread = threading.Thread(target=lambda: asyncio.run(self._run()), daemon=True)
+
+    async def _run(self) -> None:
+        self._loop = asyncio.get_running_loop()
+        self._stop = asyncio.Event()
+        try:
+            async with self.server.serving(self.host, 0) as url:
+                self.port = int(url.rsplit(":", 1)[1])
+                self._ready.set()
+                await self._stop.wait()  # after the match too, so the end screen stays up
+        except Exception as e:  # surfaced by start()
+            self._error = e
+            self._ready.set()
+
+    def start(self, timeout: float = 30.0) -> None:
+        self._thread.start()
+        if not self._ready.wait(timeout) or self._error is not None:
+            raise OSError(f"the duel server didn't start: {self._error or 'timed out'}")
+
+    def stop(self) -> None:
+        if self._loop is not None and self._thread.is_alive():
+            self._loop.call_soon_threadsafe(self._stop.set)
+        self._thread.join(timeout=5)
 
 
 def configs() -> dict[int, dict]:
@@ -41,7 +88,7 @@ class Showcase:
     def __init__(self, host: str = "localhost", port: int = 8765) -> None:
         self.host, self.port = host, port
         self.configs = configs()
-        self.current: LiveRace | None = None
+        self.current: LiveRace | LiveDuel | None = None
         self._lock = threading.Lock()
         self.http: ThreadingHTTPServer | None = None
 
@@ -60,6 +107,15 @@ class Showcase:
             live = LiveRace(cfg["secret"], host=self.host, port=0, feedback=cfg["feedback"],
                             linger=600, page=page,
                             show_bot=True)  # nobody competes here, so the bot's board is live
+            live.start()
+            self.current = live
+            return live
+
+    def start_duel(self, opponent: str) -> LiveDuel:
+        with self._lock:
+            if self.current is not None:
+                self.current.stop()
+            live = LiveDuel(opponent, host=self.host)
             live.start()
             self.current = live
             return live
@@ -83,6 +139,15 @@ class Showcase:
                         return self._send(500, json.dumps({"error": str(e)}).encode(),
                                           "application/json")
                     url = f"http://localhost:{live.port}/?name={NAME}&auto=1"
+                    return self._send(200, json.dumps({"url": url}).encode(), "application/json")
+                if path in ("/duel/bot", "/duel/friend"):
+                    try:
+                        live = showcase.start_duel(path[6:])
+                    except OSError as e:
+                        return self._send(500, json.dumps({"error": str(e)}).encode(),
+                                          "application/json")
+                    host = self.headers.get("Host", "localhost").rsplit(":", 1)[0]
+                    url = f"http://{host}:{live.port}/duel?hub={showcase.url}"
                     return self._send(200, json.dumps({"url": url}).encode(), "application/json")
                 self._send(404, b"not found\n", "text/plain")
 
@@ -118,7 +183,8 @@ def main(argv=None) -> int:
         show.serve()
     except OSError as e:
         raise SystemExit(f"could not start on port {args.port}: {e.strerror or e} (try --port)")
-    print(f"  Demo showcase on {show.url}: click a demo to watch it play itself.")
+    print(f"  Demo showcase on {show.url}: click a demo to watch it play itself,")
+    print("  or a Double Edge button to play the bot or a friend.")
     print("  Ctrl-C to stop.")
     if not args.no_browser:
         webbrowser.open(show.url)
