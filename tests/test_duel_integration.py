@@ -2,12 +2,11 @@
 
 Skipped until Tony's server is merged (design §I.13.3). It is written against INTERFACES.md
 §5-6: `DuelServer(seed, *, opponent, bot_style, games, max_guesses, clock_seconds,
-bot_move_seconds, clock, start_bot)`. One assumption beyond that text, to check when this is
-un-skipped: like `RaceServer`, the server exposes `handler(ws)` for `websockets.serve`.
+bot_move_seconds, clock, start_bot)`, served through `DuelServer.handler`, and in bot mode
+calling `start_bot` with the URL of the port the human connected to.
 
 Every player here is a bot, so the clocks are charged a fixed bot_move_seconds and no game
-depends on real time. 10 s keeps 7 charges inside the 120 s clock (the default 20 s does
-not; see checks/ref_duel.py).
+depends on real time. The default 15 s fits 7 guesses into the 120 s clock.
 """
 
 from __future__ import annotations
@@ -29,7 +28,7 @@ from checks.ref_duel import Attempt, DuelSpec, RefDuel  # noqa: E402
 
 pytestmark = pytest.mark.integration
 
-BOT_MOVE_SECONDS = 10
+BOT_MOVE_SECONDS = 15  # the spec default
 TIMEOUT = 60
 
 

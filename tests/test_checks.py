@@ -107,7 +107,9 @@ class StandInDuel:
     with `game.rules`, until A's class is merged. It is not the reference: that one is in
     checks/ref_duel.py and uses B's table."""
 
-    defend_more_wins = True  # the mutant flips this
+    defend_more_wins = True  # the mutants flip these
+    zero_is_out = True
+    bots_run_out = True
 
     def __init__(self, secrets, first, *, max_guesses=7, clock_seconds=120, bots=(),
                  bot_move_seconds=20):
@@ -130,7 +132,9 @@ class StandInDuel:
 
     def _tick(self, t):
         p = self.to_move
-        if self.result is None and p not in self.bots and t - self.since >= self.left[p]:
+        used = t - self.since
+        out = used >= self.left[p] if self.zero_is_out else used > self.left[p]
+        if self.result is None and p not in self.bots and out:
             self.left[p] = 0.0
             self.result = (self._other(p), "flag")
 
@@ -143,6 +147,10 @@ class StandInDuel:
         why = self._rules.check_guess(word, [], hard=False)
         if why is not None:
             return _Result(False, None, self.used[player_id], False, why)
+        if self.bots_run_out and player_id in self.bots and self.bms >= self.left[player_id]:
+            self.left[player_id] = 0.0
+            self.result = (self._other(player_id), "flag")
+            raise DuelError("game over")
         pats = {q: self._rules.feedback(word, s) for q, s in self.secrets.items()}
         self.turns.append((word, pats))
         self.left[player_id] -= self.bms if player_id in self.bots else t - self.since
@@ -161,6 +169,14 @@ class StandInDuel:
         else:
             self.to_move, self.since = other, t
         return _Result(True, pats, self.used[player_id], solved)
+
+    def drop(self, player_id, t):
+        self._tick(t)
+        if self.result is not None:
+            return
+        if player_id == self.to_move and player_id not in self.bots:
+            self.left[player_id] -= t - self.since
+        self.result = (self._other(player_id), "forfeit")
 
     def public_candidates(self, owner):
         shown = [(w, p[owner]) for w, p in self.turns]
@@ -194,15 +210,33 @@ class DefendBackwardsDuel(StandInDuel):
     defend_more_wins = False
 
 
+class ZeroIsNotOutDuel(StandInDuel):
+    """Mutant: a clock at exactly 0 hasn't run out yet."""
+
+    zero_is_out = False
+
+
+class BotsNeverRunOutDuel(StandInDuel):
+    """Mutant: a bot keeps playing after its clock is used up (the old 7 x 20 s problem)."""
+
+    bots_run_out = False
+
+
 def test_ref_duel_agrees_with_a_correct_duel_and_covers_every_outcome(words, table):
     r = ref_duel.check(StandInDuel, DuelError, games=150, words=words, table=table)
     assert r.mismatches == []
-    assert r.covered, r.reasons  # solved, defended, flag, draw, and full-length games
+    assert r.covered, (r.reasons, r.edges)  # every outcome and every clock edge
 
 
 def test_ref_duel_catches_defend_compared_the_wrong_way(words, table):
     r = ref_duel.check(DefendBackwardsDuel, DuelError, games=150, words=words, table=table)
     assert not r.ok and any("outcome" in m or "score" in m for m in r.mismatches)
+
+
+@pytest.mark.parametrize("mutant", [ZeroIsNotOutDuel, BotsNeverRunOutDuel])
+def test_ref_duel_catches_clock_mutants(words, table, mutant):
+    r = ref_duel.check(mutant, DuelError, games=150, words=words, table=table)
+    assert r.mismatches
 
 
 def test_ref_duel_generator_is_deterministic(words, table):

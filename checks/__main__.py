@@ -128,10 +128,12 @@ def _duel(args) -> bool:
     t0 = time.perf_counter()
     r = ref_duel.check(duel_cls, duel_error, games=args.duel_games, seed=args.duel_seed)
     reasons = ", ".join(f"{k} {r.reasons[k]}" for k in ref_duel.REASONS)
-    print(f"duel [{module}]: {r.games} games ({reasons}; {r.seven_seven} used every "
-          f"guess), {len(r.mismatches)} with mismatches ({time.perf_counter() - t0:.1f}s)")
+    edges = ", ".join(f"{k} {r.edges[k]}" for k in ref_duel.EDGES)
+    print(f"duel [{module}]: {r.games} games ({reasons}), {len(r.mismatches)} with "
+          f"mismatches ({time.perf_counter() - t0:.1f}s)")
+    print(f"  rule edges reached: {edges}")
     if not r.covered:
-        print("  FAIL: the generated duels did not cover every outcome and the 7 + 7 path")
+        print("  FAIL: the generated duels did not reach every outcome and rule edge")
     for e in r.mismatches[:10]:
         print(f"  {e}")
     return r.ok

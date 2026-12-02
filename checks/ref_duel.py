@@ -7,16 +7,14 @@ the test suite can pass a broken one.
 
 `python -m checks duel` generates seeded random duels: random legal words, rejected words,
 out-of-turn guesses, both move orders, the same secret on both sides, guesses of your own
-word, attack wins, flags, and games that run to 7 + 7 so the defend path (win and draw) runs.
-It plays each through the `Duel` under test and through the reference, and compares every
-guess result, `outcome`, `public_candidates` and `score`.
+word, attack wins, games that run to 7 + 7 so the defend path (win and draw) runs, people
+and bots running out of time (including a guess at exactly 0 s left), late guesses, and
+players leaving. It plays each through the `Duel` under test and through the reference, and
+compares every guess result, `outcome`, `public_candidates` and `score`.
 
-Two rules are still open in the spec, so the generator stays clear of them:
-- Bot clocks: a bot is charged `bot_move_seconds` per guess, and 7 x 20 s > 120 s. Whether a
-  bot whose clock is used up flags is not specified, so generated bot duels use a charge
-  with max_guesses * charge < clock.
-- Forfeits: R9 doesn't say how a forfeit scores, so generated duels never `drop`.
-Guesses never land exactly on the instant a clock runs out.
+Clock rules (INTERFACES.md §4): a guess is too late when the time it uses (a person: time
+since their turn began; a bot: bot_move_seconds) is at least the time left. A too-late guess
+raises DuelError and the mover loses ("flag"). Leaving is a "forfeit" and scores like a flag.
 """
 
 from __future__ import annotations
@@ -33,14 +31,17 @@ from bot.patterns import PatternTable
 from bot.wordlists import WordLists
 
 SOLVED = 242
-REASONS = ("solved", "defended", "flag", "draw")
+REASONS = ("solved", "defended", "flag", "forfeit", "draw")
+#: rule edges each check run must reach at least once
+EDGES = ("flag at exactly 0", "bot ran out", "late guess refused", "full length")
 
 
 @dataclass(frozen=True)
 class Attempt:
     player: str
-    word: str
+    word: str  # "" for a drop
     t: float
+    kind: str = "guess"  # "guess" | "drop"
 
 
 @dataclass(frozen=True)
@@ -60,7 +61,7 @@ class DuelSpec:
 @dataclass(frozen=True)
 class Step:
     """What the reference expects for one attempt."""
-    kind: str  # "guess" (legal) | "rejected" | "not_your_turn"
+    kind: str  # "guess" (legal) | "rejected" | "not_your_turn" | "late" | "dropped"
     patterns: dict[str, int] | None = None
     guesses_used: int | None = None
     solved: bool = False
@@ -84,6 +85,7 @@ class RefDuel:
             p: np.ones(len(words.answers), dtype=bool) for p in self.players}
         self.winner: str | None = None
         self.reason: str | None = None
+        self.edges: Counter = Counter()
 
     def other(self, p: str) -> str:
         return self.players[1] if p == self.players[0] else self.players[0]
@@ -102,18 +104,36 @@ class RefDuel:
         """Apply a flag that happened at or before t."""
         ft = self.flag_time()
         if not self.over and ft is not None and t >= ft:
-            self.left[self.to_move] = 0.0
-            self.winner, self.reason = self.other(self.to_move), "flag"
+            if t == ft:
+                self.edges["flag at exactly 0"] += 1
+            self._flag(self.to_move)
+
+    def _flag(self, p: str) -> None:
+        self.left[p] = 0.0
+        self.winner, self.reason = self.other(p), "flag"
 
     def attempt(self, a: Attempt) -> Step:
         self.advance(a.t)
+        if a.kind == "drop":
+            if self.over:
+                raise RuntimeError("drop after the game ended (generator bug)")
+            p = a.player
+            if p == self.to_move and p not in self.spec.bots:
+                self.left[p] -= a.t - self.turn_start
+            self.winner, self.reason = self.other(p), "forfeit"
+            return Step("dropped")
         if self.over:
-            raise RuntimeError("attempt after the game ended (generator bug)")
+            self.edges["late guess refused"] += 1
+            return Step("late")
         if a.player != self.to_move:
             return Step("not_your_turn")
         if a.word not in self.legal:
             return Step("rejected", guesses_used=self.used[a.player])
         p, o = a.player, self.other(a.player)
+        if p in self.spec.bots and self.spec.bot_move_seconds >= self.left[p]:
+            self.edges["bot ran out"] += 1
+            self._flag(p)
+            return Step("late")
         row = self.words.row_of(a.word)
         pats = {q: int(self.matrix[row, self.col[q]]) for q in self.players}
         for q in self.players:
@@ -173,13 +193,12 @@ def generate(seed: int, words: WordLists, matrix: np.ndarray) -> GeneratedDuel:
     max_guesses = rng.choice((7, 7, 7, 4))
     clock = rng.choice((120.0, 120.0, 60.0))
     bots = tuple(n for n in names if rng.random() < 0.3)
-    bms = rng.choice((5.0, 10.0, 15.0)) if bots else 20.0
-    while bots and bms * max_guesses >= clock:  # stay clear of the open bot-clock rule
-        bms /= 2
+    bms = rng.choice((5.0, 10.0, 15.0, 15.0, 20.0, 30.0))  # 20 and 30 can run out
     spec = DuelSpec(secrets, rng.choice(names), max_guesses, clock, bots, bms)
     # 40% never attack, so they run to max + max and the defend rule decides them.
     attack_turn = rng.randrange(1, 2 * max_guesses + 1) if rng.random() < 0.6 else -1
     flag_turn = rng.randrange(1, 2 * max_guesses + 4) if rng.random() < 0.2 else -1
+    drop_turn = rng.randrange(1, 2 * max_guesses + 1) if rng.random() < 0.1 else -1
 
     ref = RefDuel(spec, words, matrix)
     attempts: list[Attempt] = []
@@ -200,9 +219,21 @@ def generate(seed: int, words: WordLists, matrix: np.ndarray) -> GeneratedDuel:
                 a = Attempt(mover, rng.choice(BAD_WORDS), t)
                 attempts.append(a)
                 ref.attempt(a)
+        if turn == drop_turn:  # either player leaves, before the mover's time runs out
+            ft = ref.flag_time()
+            t += rng.choice((0.25, 2.0)) if ft is None else (ft - t) / 4
+            a = Attempt(rng.choice(names), "", t, "drop")
+            attempts.append(a)
+            ref.attempt(a)
+            return GeneratedDuel(spec, tuple(attempts), t)
         if turn == flag_turn and mover not in bots:
-            t = ref.flag_time() + rng.choice((0.25, 3.0, 40.0))
-            ref.advance(t)
+            t = ref.flag_time() + rng.choice((0.0, 0.0, 0.25, 3.0, 40.0))  # 0.0: exactly out
+            if rng.random() < 0.5:  # a guess that arrives too late
+                a = Attempt(mover, rng.choice(words.guesses), t)
+                attempts.append(a)
+                ref.attempt(a)
+            else:
+                ref.advance(t)
             return GeneratedDuel(spec, tuple(attempts), t)
         think = rng.choice((0.25, 1.5, 4.0, 7.75, 12.0))
         ft = ref.flag_time()
@@ -230,12 +261,13 @@ def generate(seed: int, words: WordLists, matrix: np.ndarray) -> GeneratedDuel:
 class DuelCheckReport:
     games: int = 0
     reasons: Counter = field(default_factory=Counter)
-    seven_seven: int = 0
+    edges: Counter = field(default_factory=Counter)
     mismatches: list[str] = field(default_factory=list)
 
     @property
     def covered(self) -> bool:
-        return all(self.reasons[r] > 0 for r in REASONS) and self.seven_seven > 0
+        return (all(self.reasons[r] > 0 for r in REASONS)
+                and all(self.edges[e] > 0 for e in EDGES))
 
     @property
     def ok(self) -> bool:
@@ -249,11 +281,14 @@ def _play_one(g: GeneratedDuel, duel_cls: Callable, duel_error: type[BaseExcepti
     bad: list[str] = []
     for i, a in enumerate(g.attempts):
         exp = ref.attempt(a)
-        where = f"attempt {i + 1} ({a.player} {a.word!r} at {a.t})"
-        if exp.kind == "not_your_turn":
+        where = f"attempt {i + 1} ({a.kind} {a.player} {a.word!r} at {a.t})"
+        if exp.kind == "dropped":
+            duel.drop(a.player, a.t)
+            continue
+        if exp.kind in ("not_your_turn", "late"):
             try:
-                duel.guess(a.player, a.word, a.t)
-                bad.append(f"{where}: out of turn but accepted")
+                r = duel.guess(a.player, a.word, a.t)
+                bad.append(f"{where}: expected DuelError ({exp.kind}), got {r}")
             except duel_error:
                 pass
             continue
@@ -301,7 +336,9 @@ def check(duel_cls: Callable, duel_error: type[BaseException], *, games: int = 4
         report.games += 1
         if ref is not None:
             report.reasons[ref.reason] += 1
-            report.seven_seven += all(n == g.spec.max_guesses for n in ref.used.values())
+            report.edges.update(ref.edges)
+            report.edges["full length"] += all(n == g.spec.max_guesses
+                                               for n in ref.used.values())
         if bad and len(report.mismatches) < max_examples:
             sp = g.spec
             report.mismatches.append(
