@@ -1,0 +1,190 @@
+# Wordle Race (the first game mode)
+
+Two or three players and a bot race to solve the same hidden Wordle word; fewest guesses wins, and equal guesses is a draw. The main [README](../README.md) covers Double Edge, the game the landing page plays. Everything here still runs from the command line and is checked by `./check.sh`.
+
+## Race demos
+
+Each demo starts the real race server on `localhost:8765`, puts the bot in it, and opens
+the game's terminal UI so **you** play the race. When you quit the game, the script prints
+the bot's board and the server's ranking. Each demo also has a test asserting the same
+claim (`tests/test_demo.py`, also run by `./check.sh`).
+
+Prefer a browser? Add `--web` to any demo (e.g. `python -m demo.race --web`). The same
+server also serves a web client at http://localhost:8765 and opens it for you; anyone
+else in the race can join by opening that page. Your board and the bot's are side by
+side: the bot's board stays hidden during the race and is revealed when it ends, because
+its colors alone would give away the word. The page
+starts with the demo's title and instructions and, after the race, explains what happened.
+
+Add `--scripted` to any demo to skip the live game: a scripted player stands in for you
+and the script just prints. `./demo/run_all.sh` runs all three that way in about 15 s.
+More detail is in [demo/README.md](../demo/README.md).
+
+### Demo 1: one working path with a visible result
+
+```bash
+python -m demo.race                   # secret from seed 1124 (AXION)
+python -m demo.race --secret watch    # or any of the 2,315 answers
+python -m demo.race --players 3       # a friend joins: python -m game.tui --server ws://localhost:8765 --name bob
+python -m demo.race --host 0.0.0.0 --players 3   # the friend joins from another laptop
+python -m demo.race --web               # play in the browser at http://localhost:8765
+```
+
+This starts the real websocket race server on localhost with the bot in it, then opens
+the TUI. You and the bot race on the same hidden word. The TUI shows the bot's progress
+and then the server's ranking. After you quit (`q`), the script prints the bot's board
+and the ranking:
+
+```
+  The bot's board (secret was AXION):
+    ⬛🟨🟨⬛⬛  SOARE
+    ⬛⬛⬛🟩⬛  CLOOT
+    🟩🟨⬛🟩⬛  ANNOY
+    🟩🟩🟩🟩🟩  AXION
+  Server's final ranking (fewest guesses wins; equal guesses = draw):
+    place 1  you        solved in 3
+    place 2  bot        solved in 4
+```
+
+`--scripted` replaces you with "alice", a scripted player who guesses a random
+still-possible word.
+
+- Tests: `test_live_race_on_localhost_hosts_the_bot`,
+  `test_live_race_a_friend_can_join_from_another_terminal`,
+  `test_working_path_real_race_has_a_result`
+
+### Demo 2: a test that could catch a wrong result
+
+```bash
+python -m demo.catch_bug              # the check, then a live game on a server with the bug
+python -m demo.catch_bug --web        # the live game in the browser
+```
+
+The check replays Selby's published optimal SALET strategy (7,920 guesses over all 2,315
+answers, an outside source) through the game's `feedback()`. It also compares `feedback()`
+with the bot's independently built table. The script runs the check twice:
+
+| `feedback()` used | Selby replay | vs. bot's table (300,000 pairs) | Result |
+|---|---|---|---|
+| the real code | 0 mismatches | 0 mismatches | **PASS** |
+| with one injected bug (extra copies of a letter also turn yellow) | 93 mismatches | ~16,600 mismatches | **FAIL**, naming the words, e.g. `SCAPA vs MACHO: feedback says -YY-Y, correct is -YY--` |
+
+**Then it runs live:** the same buggy `feedback()` colors a real race on localhost, with
+secret MACHO. Guess SCAPA in the TUI and you see `-YY-Y`: both A's are yellow, which tells
+you MACHO has two A's when it has one. That's the wrong result the check named. The bot
+gets wrong colors too, so it soon finds that no answer fits and leaves. In the browser (`--web`), a **correct colors** board beside yours shows your guesses
+with the real `feedback()`. Rows where the server is wrong are outlined on both boards:
+`The server is wrong on SCAPA (says -YY-Y, correct is -YY--)`.
+
+For example, with secret MACHO, the buggy server's colors beside the correct ones:
+
+```
+  Your board (you guess SCAPA):
+    buggy server     correct colors
+    ⬛🟨🟨⬛🟨  SCAPA    ⬛🟨🟨⬛⬛  SCAPA   <- wrong: both A's yellow, but MACHO has one A
+  The bot's board:
+    ⬛🟨🟨⬛⬛  SOARE    ⬛🟨🟨⬛⬛  SOARE
+    🟨⬛🟨🟨⬛  CLOOT    🟨⬛🟨⬛⬛  CLOOT   <- wrong: both O's yellow, but MACHO has one O
+  bot stops: no answer is consistent with this history, and leaves the race
+```
+
+`./check.sh` runs the full version, covering all 30,030,180 pairs.
+`python -m checks mutation` repeats this for 6 different bugs, and every one is caught.
+
+- Tests: `test_check_catches_wrong_feedback`,
+  `test_live_race_with_the_injected_bug_shows_wrong_colors`, and `tests/test_checks.py`
+
+### Demo 3: a specific case it cannot handle
+
+```bash
+python -m demo.cannot_handle          # live race on localhost, secret QAJAQ
+python -m demo.cannot_handle --web    # the same race in the browser
+```
+
+**The case: a secret that isn't one of the 2,315 official answers.** QAJAQ is a legal
+guess, but it isn't an answer.
+
+- The bot only considers the 2,315 answers. After 4 guesses no answer fits the colors, so it
+  stops with `ValueError: no answer is consistent with this history`. It doesn't guess
+  nonsense.
+- Live, you watch it happen in the TUI. After 4 guesses the bot is marked "left" (a
+  forfeit). You can still win by guessing QAJAQ. In the browser (`--web`), the page says
+  why the bot gave up, and after the race it shows the bot's 4 guesses and explains the case
+  and the softer limit below.
+- `game.rules.pick_secret()` only picks real answers, so this needs a hand-set secret, such
+  as a newer NYT word. The proposal left those out of scope.
+
+The bot's board when it gives up (secret QAJAQ):
+
+```
+    ⬛⬛🟨⬛⬛  SOARE
+    ⬛⬛⬛⬛⬛  CLINT
+    ⬛⬛⬛⬛⬛  MIDGY
+    ⬛🟩⬛⬛🟨  KAPPA
+  bot stops: ValueError: no answer is consistent with this history
+  In the race, the bot is marked "left" (a forfeit); you can still win by guessing QAJAQ.
+```
+
+**A softer limit, printed by the same script:** greedy one-step entropy isn't optimal.
+
+- It averages 3.4644 guesses, against the proven optimum of 3.4212.
+- In total that's 8,020 guesses, against 7,920.
+- Its worst word is WAVER, at 6 guesses.
+
+- Tests: `test_cannot_handle_secret_outside_answer_list`,
+  `test_in_a_race_the_bot_gives_up_and_others_finish`
+
+### Demo 4: runnable code and setup instructions
+
+```bash
+git clone https://github.com/msimham/cs378_wordle && cd cs378_wordle
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt       # numpy, websockets, pytest, rich (pinned)
+python -m demo.race                   # play demo 1 live (also demo.catch_bug, demo.cannot_handle)
+./demo/run_all.sh                     # demos 1-3 non-interactively (--scripted), about 15 s
+./check.sh                            # every check, about 30 s; ends "ALL CHECKS PASSED"
+```
+
+Requires Python 3.11+ (tested on 3.14), and macOS or Linux (the terminal UI test uses a pty). The first run
+builds a 30 MB lookup table into `.cache/`, which takes about 2 s.
+
+- Test: `test_demo_scripts_run` runs each demo script and checks that it exits cleanly.
+
+## Playing a race with the bot
+
+```bash
+python -m game.server --players 3 --seed 1124        # 2 humans + the bot
+python -m game.tui --server ws://localhost:8765 --name alice
+python -m game.tui --server ws://localhost:8765 --name bob
+python -m bot.client --server ws://localhost:8765     # the bot joins like any player
+```
+
+`--players` counts everyone, including the bot. The race starts once that many players
+have joined.
+
+**On separate laptops**, start the server with `--host 0.0.0.0` and connect to
+`ws://<SERVER-IP>:8765`. On a Mac, `ipconfig getifaddr en0` shows the IP. All laptops must
+be on the same network.
+
+To play solo without a server, run `python -m game.tui`.
+
+## Results (all 2,315 answers)
+
+| bot | avg | max | >6 |
+|---|---|---|---|
+| greedy entropy, pool=all | 3.4644 | 6 | 0 |
+| greedy entropy, pool=candidates | 3.5991 | 8 | 11 |
+| random baseline (seed 0) | 3.9365 | 11 | 51 |
+| optimum (Selby, SALET) | 3.4212 | | |
+
+## Changes from the proposal
+
+- The project itself changed: we dropped BioLitSynth because parts of it were agentic and
+  non-deterministic. We chose Wordle instead because it can be built deterministically and
+  is a fun game many people have played.
+- The pattern table and candidate filtering are on the bot side, because only the bot uses
+  them. The game provides `feedback()`.
+- The winner rule is fewest guesses, and equal guesses is a draw. Time is never a tiebreak.
+- Pattern encoding: the first letter is the most significant digit. Both sides use it.
+- Selby's SALET tree was downloaded from his repository (the output of his solver) rather
+  than regenerated. See `data/SOURCES.md`.
