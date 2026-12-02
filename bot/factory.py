@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 from bot.baseline import RandomCandidateBot
+from bot.duel import DuelBot, DuelPlayer
 from bot.greedy import GreedyBot
 from bot.patterns import DEFAULT_CACHE_DIR, PatternTable
 from bot.pools import POOLS
@@ -17,17 +19,22 @@ from bot.wordlists import DATA_DIR, WordLists
 
 @dataclass(frozen=True)
 class BotSpec:
-    kind: Literal["greedy", "random"] = "greedy"
+    kind: Literal["greedy", "random", "duel"] = "greedy"
     pool: str = "all"
     scorer: str = "entropy"
     seed: int = 0
     memo: bool = True  # results are identical either way; off only to time real moves
     data_dir: Path = DATA_DIR
     cache_dir: Path = DEFAULT_CACHE_DIR
+    leak_weight: float = 0.0  # Double Edge only (kind="duel"): score = gain - leak_weight * leak
 
     def __post_init__(self) -> None:
-        if self.kind not in ("greedy", "random"):
+        if self.kind not in ("greedy", "random", "duel"):
             raise ValueError(f"unknown bot kind {self.kind!r}")
+        if not (math.isfinite(self.leak_weight) and self.leak_weight >= 0):
+            raise ValueError(f"leak_weight must be a finite number >= 0, got {self.leak_weight!r}")
+        if self.leak_weight != 0 and self.kind != "duel":
+            raise ValueError("leak_weight applies only to kind='duel'")
         if self.pool not in POOLS:
             raise ValueError(f"unknown pool {self.pool!r}; choose from {sorted(POOLS)}")
         if self.scorer not in SCORERS:
@@ -36,11 +43,17 @@ class BotSpec:
 
 def make_bot(
     spec: BotSpec, words: WordLists | None = None, table: PatternTable | None = None
-) -> Player:
+) -> Player | DuelPlayer:
+    """A race Player for kind greedy/random; a DuelPlayer (DuelBot) for kind duel."""
     words = words if words is not None else WordLists.load(spec.data_dir)
     table = table if table is not None else PatternTable.load(words, spec.cache_dir)
     if spec.kind == "random":
         return RandomCandidateBot(words, table, spec.seed)
+    if spec.kind == "duel":
+        return DuelBot(
+            words, table, POOLS[spec.pool](words), SCORERS[spec.scorer](),
+            leak_weight=spec.leak_weight, memo_size=50_000 if spec.memo else 0,
+        )
     return GreedyBot(
         words, table, POOLS[spec.pool](words), SCORERS[spec.scorer](),
         memo_size=50_000 if spec.memo else 0,
