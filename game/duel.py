@@ -202,14 +202,12 @@ class Duel:
                    if all(rules.feedback(g, w) == p for g, p in shown))
 
     def done(self, t: float) -> bool:
-        return self._outcome is not None or self._flagged(t)
+        return self.outcome(t) is not None
 
     def outcome(self, t: float) -> Outcome | None:
-        if self._outcome is not None:
-            return self._outcome
         if self._flagged(t):
-            return Outcome(self._other(self.to_move), "flag")
-        return None
+            self._flag()  # latch: a flag, once seen, stays (clocks freeze, scores fixed)
+        return self._outcome
 
     def score(self, t: float) -> dict[str, dict[str, int]]:
         out = self.outcome(t)
@@ -306,11 +304,12 @@ class Match:
         return duel
 
     def totals(self, t: float) -> dict[str, int]:
-        """Sum of each player's game totals; t applies to the current (last) game, earlier
-        games are scored at their own end."""
+        """Sum of each player's game totals; t applies to the current (last) game. An earlier
+        game that ended by flag was latched when its flag was first seen, so it scores the
+        same at any t (the server reads outcome(t) when a game ends, before calling this)."""
         sums = {p: 0 for p in self.players}
         for i, duel in enumerate(self.duels):
-            # finished games ignore t; an unfinished earlier game is scored as it stands
+            # finished games ignore t
             for p, s in duel.score(t).items():
                 sums[p] += s["total"]
         return sums

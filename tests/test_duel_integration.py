@@ -31,11 +31,13 @@ pytestmark = pytest.mark.integration
 
 BOT_MOVE_SECONDS = 15  # the spec default
 TIMEOUT = 60
+BOT_NAMES = {"plain", "careful", "mahitha"}  # the server ignores a client's bot:true; these get bot clocks
 
 
 @asynccontextmanager
 async def duel_server_at(seed, **kwargs):
-    srv = duel_server.DuelServer(seed, bot_move_seconds=BOT_MOVE_SECONDS, **kwargs)
+    srv = duel_server.DuelServer(seed, bot_move_seconds=BOT_MOVE_SECONDS,
+                                  bot_names=BOT_NAMES, **kwargs)
     async with serve(srv.handler, "localhost", 0) as server:
         yield f"ws://localhost:{server.sockets[0].getsockname()[1]}"
 

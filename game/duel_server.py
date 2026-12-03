@@ -6,6 +6,7 @@ import contextlib
 import json
 import time
 from pathlib import Path
+from secrets import token_hex
 
 from websockets.asyncio.server import serve
 from websockets.datastructures import Headers
@@ -23,7 +24,7 @@ POLL = 0.05  # real seconds between timer checks; decisions use clock() only
 class DuelServer:
     def __init__(self, seed, *, opponent="friend", bot_style="careful", games=4, max_guesses=7,
                  clock_seconds=120, bot_move_seconds=15, clock=time.monotonic, start_bot=None,
-                 any_legal_secret=False):
+                 any_legal_secret=False, bot_names=()):
         if opponent not in ("friend", "bot"):
             raise ValueError("opponent must be 'friend' or 'bot'")
         self.seed = seed
@@ -42,6 +43,11 @@ class DuelServer:
         self.lock = asyncio.Lock()
         self.names = {}    # player_id -> name, in join order
         self.conns = {}    # player_id -> websocket
+        # Names charged bot clocks (a fixed bot_move_seconds per move, R6). Never taken from a
+        # client's join message: `bot_names` is for local code (tests, demos) that runs bots on
+        # purpose, and the server-started bot's seat is recognised by `self.bot_token`.
+        self.bot_names = set(bot_names)
+        self.bot_token = None   # bot mode: secret in the URL the server hands its own bot
         self.bots = set()  # names
         self.next_id = 1   # never reused, even after a lobby leave
         self.match = None
@@ -89,19 +95,29 @@ class DuelServer:
         async with self.lock:
             if self.phase != "lobby" or len(self.names) >= 2:
                 return await self._fail(ws, "duel full")
+            # In bot mode the second seat is the server-started bot's: only a connection that
+            # carries its token may take it, and nobody else may take the name "bot".
+            is_bot = (self.opponent == "bot" and self.bot_token is not None
+                      and f"seat={self.bot_token}" in ws.request.path)
+            if self.opponent == "bot":
+                if not is_bot and self.names and self.bot_token is not None:
+                    return await self._fail(ws, "duel full")  # the seat is held for the bot
+                if not is_bot and msg["name"] == "bot":
+                    return await self._fail(ws, "name taken")
             if msg["name"] in self.names.values():
                 return await self._fail(ws, "name taken")
             pid = f"p{self.next_id}"
             self.next_id += 1
             self.names[pid] = msg["name"]
             self.conns[pid] = ws
-            if msg.get("bot", False):
+            if is_bot or msg["name"] in self.bot_names:
                 self.bots.add(msg["name"])
             if self.opponent == "bot" and self.bot_task is None:  # the first join is the human's
                 start_bot = self.start_bot
                 if start_bot is None:
                     from bot.duel_client import run_duel_bot as start_bot
-                url = f"ws://localhost:{ws.local_address[1]}"
+                self.bot_token = token_hex(8)
+                url = f"ws://localhost:{ws.local_address[1]}/?seat={self.bot_token}"
                 self.bot_task = asyncio.create_task(
                     start_bot(url, name="bot", style=self.bot_style, seed=self.seed))
             await self._send(ws, {"type": "joined", "player_id": pid,
