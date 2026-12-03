@@ -28,13 +28,43 @@ check behind the project's claims: `./check.sh` (ends with `ALL CHECKS PASSED`).
 ### Start a game
 
 1. Run `python -m demo.showcase`. A browser tab opens on the landing page.
-2. Click **Play vs bot**, or **Play vs friend** (then open the link it shows in a second
-   tab, or send it to a friend; for two laptops on the same network, start with
-   `python -m demo.showcase --host 0.0.0.0` and use that laptop's IP, from
-   `ipconfig getifaddr en0` on a Mac).
+2. Click **Play vs bot**, or **Play vs friend** (see
+   [Playing with a friend](#playing-with-a-friend) below).
 3. Type your name and click **Join**.
 4. **Pick your secret word**: type any Wordle answer and click **Lock it in**. You have
    40 seconds, or one is picked for you. Your opponent never sees it until the game ends.
+
+### Playing with a friend
+
+Two people play the same duel, each in their own browser tab. One computer runs the game
+(the host); the other player just opens a link. No accounts, no install for the guest.
+
+**On one computer** (to try it, or two people sharing a screen):
+1. Run `python -m demo.showcase` and click **Play vs friend**. A duel page opens.
+2. Copy that page's address (it looks like `http://localhost:54321/duel`) into a second
+   tab or browser window. Each tab is one player.
+
+**On two laptops** (both on the same Wi-Fi):
+1. The host runs `python -m demo.showcase --host 0.0.0.0` (if macOS asks whether Python
+   may accept incoming connections, click **Allow**).
+2. The host finds their IP with `ipconfig getifaddr en0` (Mac) and opens
+   `http://<that IP>:8765` in their own browser, not `localhost`, so the link it makes
+   works for the friend.
+3. The host clicks **Play vs friend** and sends the friend the duel page's address
+   (`http://<IP>:<port>/duel`). The lobby also shows it.
+4. The friend opens that link. **The friend should not click Play vs friend**: only one
+   duel runs at a time, so a second click starts a new one and ends yours.
+
+**Then:**
+- Each player types a name (they must differ) and clicks **Join**. The duel starts once
+  the second player joins; a third person is turned away ("duel full").
+- Both pick secret words at the same time. Neither sees the other's until the game ends.
+- The server is the referee: it checks every move, runs both clocks, and sends each player
+  only what they may see (the colors, but never the other secret or the answer to the
+  other player's Probe).
+- A match is **2 games**. Whoever joined first moves first in game 1; the other player
+  moves first in game 2. Points from both games are added up for the match result.
+- If a player closes their tab mid-game, they lose that game and the match ends.
 
 ### The screen
 
