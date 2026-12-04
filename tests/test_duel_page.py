@@ -72,3 +72,15 @@ def test_demo_guessers_pick_from_the_candidates():
                    'probeLetter(["crane","crate","grape","shape"], [])]')
     assert got[0] in ("whelp", "wheel", "shelf") and got[1] == "abbey"
     assert got[2] in "cgsrhtnp"  # a letter in some words but not all (a, e are in all four)
+
+
+def test_expected_left_is_the_average_group_size():
+    """expectedLeft = sum of squared group sizes / N: a word that splits 4 ways 2+1+1 -> (4+1+1)/4."""
+    got = run_pure('[expectedLeft(["whelp","wheel","shelf","crane"], "whelp"), expectedLeft([], "whelp"), '
+                   'expectedLeft(ANSWERS, "crane")]')
+    groups = {}
+    for a in rules.ANSWERS:
+        groups[rules.feedback("crane", a)] = groups.get(rules.feedback("crane", a), 0) + 1
+    assert got[1] == 0
+    assert abs(got[2] - sum(n * n for n in groups.values()) / len(rules.ANSWERS)) < 1e-9
+    assert 1 <= got[0] <= 4

@@ -4,88 +4,128 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Double Edge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root { --bg: #121214; --panel: #1B1B1F; --border: #2A2A2E; --text: #E6E6E8;
-          --muted: #9A9AA2; --green: #538D4E; --yellow: #B59F3B; --err: #F2A35E; }
+  :root { --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+          --disp: "Space Grotesk", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+          --bg: #0E0F12; --hdr: #131418; --panel: #17181C; --border: #2A2C33; --border2: #34363E; --line: #23252B;
+          --text: #ECECEE; --soft: #C9CBD3; --muted: #A4A6AF;
+          --them: #3FBFAE; --you: #F08A3C; --go: #4E9A53; --err: #FF8FA0;
+          --green: #538D4E; --yellow: #B59F3B; --gray: #3A3A3C; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif; }
-  header { padding: 12px 20px; border-bottom: 1px solid var(--border); }
-  header h1 { font-size: 17px; margin: 0; letter-spacing: .5px; }
-  main { max-width: 1040px; margin: 32px auto; padding: 0 16px; }
-  .lead { color: var(--muted); max-width: 720px; margin: 0 0 28px; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
-  .card { background: var(--panel); border: 1px solid var(--border); border-top: 3px solid var(--green);
-          border-radius: 6px; padding: 18px; display: flex; flex-direction: column; }
-  .card:nth-child(2) { border-top-color: var(--yellow); }
-  .card:nth-child(3) { border-top-color: var(--err); }
-  .card .n { font-size: 12px; letter-spacing: 1px; color: var(--muted); font-weight: 700; margin: 0; }
-  .card h2 { font-size: 18px; margin: 4px 0 10px; }
-  .card p { margin: 0 0 8px; color: var(--muted); }
-  .card .plays { font-size: 13px; }
-  .card code { color: var(--text); }
-  button { margin-top: auto; background: var(--green); color: #fff; border: 0; border-radius: 4px;
-           font: inherit; font-weight: 700; cursor: pointer; padding: 12px 16px; }
-  .card:nth-child(2) button { background: var(--yellow); }
-  .card:nth-child(3) button { background: #B5653B; }
-  button:disabled { opacity: .6; cursor: wait; }
-  .err { color: var(--err); min-height: 1.5em; margin-top: 18px; }
-  h2.section { font-size: 15px; letter-spacing: 1px; color: var(--muted); margin: 36px 0 6px; }
-  .duel .card { border-top-color: #6C8EBF !important; }
-  .duel .card button { background: #4A6FA5 !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); }
+  header { display: flex; align-items: center; gap: 12px; padding: 0 32px; min-height: 60px; border-bottom: 1px solid var(--line); background: var(--hdr); }
+  header h1 { margin: 0; font: 700 17px var(--disp); letter-spacing: .08em; white-space: nowrap; }
+  header .sub { color: var(--muted); font-size: 14px; }
+  main { max-width: 1120px; margin: 0 auto; padding: 40px 32px 56px; }
+  .hero { display: flex; flex-wrap: wrap; gap: 28px 56px; align-items: center; margin-bottom: 44px; }
+  .hero .l { flex: 1 1 480px; min-width: 0; }
+  .eyebrow { font: 600 13px var(--sans); letter-spacing: .08em; color: var(--muted); margin: 0; }
+  .hero h2 { margin: 6px 0 0; font: 700 40px/1.15 var(--disp); }
+  .hero p.pitch { margin: 14px 0 0; font-size: 16px; line-height: 1.6; color: var(--soft); max-width: 600px; }
+  .ex { flex: 0 1 380px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .ex .lbl { font: 600 11px var(--sans); letter-spacing: .06em; margin-bottom: 6px; }
+  .them { color: var(--them); } .you { color: var(--you); }
+  .tiles { display: flex; gap: 5px; }
+  .tile { position: relative; width: 40px; height: 40px; flex: none; border-radius: 6px; display: flex; align-items: center; justify-content: center; font: 700 18px var(--disp); text-transform: uppercase; color: #fff; }
+  .tile.s0 { background: var(--gray); } .tile.s1 { background: var(--yellow); } .tile.s2 { background: var(--green); }
+  .tile.s2::after { content: ""; position: absolute; left: 20%; right: 20%; bottom: 11%; height: 3px; border-radius: 2px; background: rgba(255,255,255,.85); }
+  .tile.s1::after { content: ""; position: absolute; top: 11%; right: 11%; width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.92); }
+  .ex .cap2 { font-size: 13px; color: var(--muted); margin: 0; }
+  h3.section { font: 600 13px var(--sans); letter-spacing: .08em; color: var(--muted); margin: 0 0 6px; }
+  .lead { color: var(--muted); max-width: 720px; margin: 0 0 20px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; margin-bottom: 40px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-top: 3px solid var(--border2); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; }
+  .card:nth-child(1) { border-top-color: var(--them); } .card:nth-child(2) { border-top-color: var(--yellow); } .card:nth-child(3) { border-top-color: var(--you); }
+  .duel .card:nth-child(n) { border-top-color: var(--border2); }
+  .card .n { font: 600 12px var(--sans); letter-spacing: .08em; color: var(--muted); margin: 0; }
+  .card:nth-child(1) .n { color: var(--them); } .card:nth-child(3) .n { color: var(--you); }
+  .duel .card .n { color: var(--muted); }
+  .card h4 { font: 700 19px/1.25 var(--disp); margin: 4px 0 10px; }
+  .card p { margin: 0 0 14px; color: var(--soft); font-size: 14px; }
+  .card code { color: var(--text); background: #111215; padding: 1px 5px; border-radius: 4px; }
+  button { margin-top: auto; min-height: 48px; background: transparent; color: var(--text); border: 1px solid var(--border2); border-radius: 10px;
+           font: 600 15px var(--sans); cursor: pointer; padding: 0 16px; }
+  button:hover:not(:disabled) { background: #1F2026; }
+  button.go { background: var(--go); border-color: var(--go); color: #fff; font-weight: 700; }
+  button.go:hover:not(:disabled) { background: #5AA95F; }
+  button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .err { color: var(--err); min-height: 1.5em; margin: 0; }
+  @media (max-width: 600px) {
+    header { padding: 0 16px; } header .sub { display: none; }
+    main { padding: 24px 16px 40px; }
+    .hero h2 { font-size: 30px; } .hero { margin-bottom: 32px; }
+    .tile { width: 36px; height: 36px; font-size: 16px; } .tiles { gap: 4px; }
+  }
 </style>
 </head>
 <body>
-<header><h1>DOUBLE EDGE <span style="color:var(--muted)">· demos and play</span></h1></header>
+<header><h1>DOUBLE EDGE</h1><span class="sub">demos and play</span></header>
 <main>
-  <p class="lead">Each of you hides a word and hunts the other's. Turns alternate, and every
-    guess is colored on <b>both</b> words, so each guess also gives away part of your own.
-    7 guesses and a 2-minute clock each. Once per game you can also <b>Smoke</b> (hide your
-    next guess's colors on your word), <b>Probe</b> (ask whether a letter is in theirs) or
-    <b>Swap</b> (trade your word for one that fits everything they've seen).</p>
-  <h2 class="section">WATCH: DEMOS THAT PLAY THEMSELVES</h2>
+  <section class="hero">
+    <div class="l">
+      <p class="eyebrow">A WORD DUEL FOR TWO</p>
+      <h2>Hide a word. Hunt theirs.</h2>
+      <p class="pitch">Each of you hides a word and hunts the other's. Turns alternate, and every
+        guess is colored on <b>both</b> words, so each guess also gives away part of your own.
+        7 guesses and a 2-minute clock each. Once per game you can also <b>Smoke</b> (hide your
+        next guess's colors on your word), <b>Probe</b> (ask whether a letter is in theirs) or
+        <b>Swap</b> (trade your word for one that fits everything they've seen).</p>
+    </div>
+    <div class="ex" role="group" aria-label="Example: the guess SLATE, colored on both words">
+      <div><div class="lbl them">ON THEIR WORD</div>
+        <div class="tiles"><div class="tile s0">s</div><div class="tile s1">l</div><div class="tile s0">a</div><div class="tile s0">t</div><div class="tile s1">e</div></div></div>
+      <div><div class="lbl you">ON YOUR WORD</div>
+        <div class="tiles"><div class="tile s0">s</div><div class="tile s0">l</div><div class="tile s1">a</div><div class="tile s0">t</div><div class="tile s2">e</div></div></div>
+      <p class="cap2">One guess, two sets of colors. Find <span class="them">theirs</span> while giving away little of <span class="you">yours</span>.</p>
+    </div>
+  </section>
+  <h3 class="section">WATCH: DEMOS THAT PLAY THEMSELVES</h3>
   <p class="lead">Each button starts the real duel server and the real bot on localhost. The
     page plays your side, slowly, using the power-ups where they help, with a caption that
     says what's happening.</p>
   <div class="cards">
     <div class="card">
-      <p class="n">DEMO 1</p><h2>A whole game</h2>
+      <p class="n">DEMO 1</p><h4>A whole game</h4>
       <p>You hide MARRY and play the bot from the first guess to the end: Smoke on the
         opener, a Probe, and a Swap once the bot closes in on your word.</p>
       <button data-demo="1">Watch demo 1</button>
     </div>
     <div class="card">
-      <p class="n">DEMO 2</p><h2>A check that catches a wrong result</h2>
+      <p class="n">DEMO 2</p><h4>A check that catches a wrong result</h4>
       <p>The server colors guesses with an injected bug: extra copies of a letter also turn
         yellow. The page checks every color on your word against its own copy of the rules,
         and outlines the wrong row on the first guess.</p>
       <button data-demo="2">Watch demo 2</button>
     </div>
     <div class="card">
-      <p class="n">DEMO 3</p><h2>A case the bot can't handle</h2>
+      <p class="n">DEMO 3</p><h4>A case the bot can't handle</h4>
       <p>For this demo only, you may hide any legal word. You hide QAJAQ, which the bot
         doesn't know. Soon no word it knows fits the colors, so it gives up and leaves.</p>
       <button data-demo="3">Watch demo 3</button>
     </div>
   </div>
-  <h2 class="section">PLAY</h2>
+  <h3 class="section">PLAY</h3>
   <div class="cards duel">
     <div class="card">
-      <p class="n">DOUBLE EDGE</p><h2>Play the bot</h2>
+      <p class="n">DOUBLE EDGE</p><h4>Play the bot</h4>
       <p>The careful DuelBot hunts your word while trying not to give its own away (λ = 2,
         picked by the D5 tournament), and may Smoke once. It knows a person's vocabulary,
         not the answer list. A match is 2 games.</p>
-      <button data-play="bot">Play vs bot</button>
+      <button class="go" data-play="bot">Play vs bot</button>
     </div>
     <div class="card">
-      <p class="n">DOUBLE EDGE</p><h2>Play a friend</h2>
+      <p class="n">DOUBLE EDGE</p><h4>Play a friend</h4>
       <p>Starts the duel server for two people and takes you to its page. Your friend opens the
         same link (on one laptop: a second tab; on two laptops: start with
         <code>--host 0.0.0.0</code> and use this laptop's IP).</p>
       <button data-play="friend">Play vs friend</button>
     </div>
   </div>
-  <p class="err" id="err"></p>
+  <p class="err" id="err" role="alert"></p>
 </main>
 <script>
 async function start(path, label) {

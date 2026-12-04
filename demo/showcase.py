@@ -130,6 +130,13 @@ class Showcase:
                     host = self.headers.get("Host", "localhost").rsplit(":", 1)[0]
                     url = (f"http://{host}:{live.port}/duel?hub={showcase.url}"
                            + (f"&auto=1&demo={demo}" if demo else ""))
+                    if "go=1" in self.path.partition("?")[2]:
+                        # a plain link (the duel page's end-of-demo buttons): go straight there
+                        self.send_response(302)
+                        self.send_header("Location", url)
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
                     return self._send(200, json.dumps({"url": url}).encode(), "application/json")
                 self._send(404, b"not found\n", "text/plain")
 
