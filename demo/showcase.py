@@ -99,6 +99,10 @@ class Showcase:
 
     def start_duel(self, opponent: str, games: int = DUEL_GAMES, **options) -> LiveDuel:
         with self._lock:
+            cur = self.current
+            if (opponent == "friend" and cur is not None and cur.server.opponent == "friend"
+                    and cur.server.phase == "lobby" and len(cur.server.names) < 2):
+                return cur  # a friend game still waiting for its second player: join it
             if self.current is not None:
                 self.current.stop()  # also puts game.rules.feedback back after demo 2
             live = LiveDuel(opponent, host=self.host, games=games, **options)
