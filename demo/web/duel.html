@@ -940,6 +940,7 @@ function drawPanels() {
     $("f" + k).textContent = prev > n ? `▼ from ${fmt(prev)}` : "";
     $(bar).style.width = n <= 1 ? "8px" : Math.max(2, 100 * Math.log(n) / Math.log(N_ALL)) + "%";
   }
+  document.querySelector(".wp.you .wl").textContent = S.mySecret ? `YOUR WORD · ${UP(S.mySecret)}` : "YOUR WORD";
   if (AUTO) demoPanels();
   const one = lastCount("you") === 1 && !S.over, w = $("warn");
   w.classList.toggle("hidden", !one); $("hyou").classList.toggle("hidden", one);
@@ -1472,7 +1473,6 @@ function demoPanels() {
     : probed && n < lastCount("them") ? `Your probe narrowed it to ${fmt(n)} for you, privately.` : "Lower is better for you.";
   Y.textContent = S.pw.swap && S.swapFrom ? `Swap moved you off ${UP(S.swapFrom)} on turn ${S.pwTurn.swap}.`
     : last && last.by === S.name && last.smoked ? `You smoked ${UP(last.word)}: ${dn(S.opp)} saw nothing of it on your word.` : "Higher is better for you.";
-  document.querySelector(".wp.you .wl").textContent = S.mySecret ? `YOUR WORD · ${UP(S.mySecret)}` : "YOUR WORD";
 }
 // the demo's end screen: what happened, and real places to go next
 const badRows = () => S.turns.filter(t => t.kind === "guess" && t.bad !== undefined);
