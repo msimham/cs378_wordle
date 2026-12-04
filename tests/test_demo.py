@@ -389,3 +389,33 @@ def test_showcase_double_edge_buttons_start_the_real_duel_server(mode, words, ta
                 assert "bot" in res.games[0].players
     finally:
         show.close()
+
+
+def test_showcase_second_play_vs_friend_joins_the_waiting_game():
+    """Two people each clicking Play vs friend land in the same game: the second click must
+    not replace (and so kick out of) a friend game that is still waiting for its second player."""
+    import asyncio
+    import json
+
+    from websockets.asyncio.client import connect
+
+    show = _showcase()
+    try:
+        first = show.start_duel("friend")
+
+        async def both_join():
+            async with connect(f"ws://127.0.0.1:{first.port}") as a:
+                await a.send(json.dumps({"type": "join", "name": "tony"}))
+                assert json.loads(await a.recv())["type"] == "joined"
+                second = show.start_duel("friend")  # the friend clicks Play vs friend
+                assert second is first
+                async with connect(f"ws://127.0.0.1:{second.port}") as b:
+                    await b.send(json.dumps({"type": "join", "name": "friend"}))
+                    assert json.loads(await b.recv())["type"] == "joined"
+                    assert json.loads(await a.recv())["type"] == "choose_secret"
+
+        asyncio.run(both_join())
+        third = show.start_duel("friend")  # the game is full now: a new one starts
+        assert third is not first
+    finally:
+        show.close()

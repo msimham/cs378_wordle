@@ -4,243 +4,558 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Double Edge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0E0E10; --panel: #17171A; --panel2: #1D1D21; --border: #2A2A2E; --border2: #3A3A3E;
-    --text: #E6E6E8; --muted: #9A9AA2; --empty: #2E2E33; --err: #F2A35E; --ok: #7CC487;
-    --key: #3E3E44; --green: #538D4E; --yellow: #B59F3B; --gray: #3A3A3C; --ytext: #fff;
-    --them: #4DB6AC; --you: #E8833A; --me: #5B8DEF;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --disp: "Space Grotesk", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --bg: #0E0F12; --hdr: #131418; --panel: #17181C; --panel2: #1D1E23; --border: #2A2C33; --border2: #34363E; --line: #23252B;
+    --text: #ECECEE; --soft: #C9CBD3; --muted: #A4A6AF; --dim: #7C7E88;
+    --them: #3FBFAE; --you: #F08A3C; --ok: #6CC573; --err: #FF6B81; --go: #4E9A53;
+    --green: #538D4E; --yellow: #B59F3B; --gray: #3A3A3C; --ytext: #fff; --mk1: rgba(255,255,255,.92); --mk2: rgba(255,255,255,.85);
   }
-  body.hc { --green: #F5793A; --yellow: #85C0F9; --ytext: #121214; --them: #B07CFF; --you: #E060B0; --me: #6EE7B7; }
+  /* high-contrast colors: blue for the right spot, bright yellow for in word; the bar and dot markers stay */
+  body.hc { --green: #2D7FF9; --yellow: #FFD23F; --ytext: #14141A; --mk1: #14141A; --go: #2D7FF9; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.4 ui-sans-serif, system-ui, -apple-system, sans-serif; }
-  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px;
-           padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--panel); }
-  .hl { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
-  .hr { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--muted); }
-  header h1 { font-size: 15px; margin: 0; letter-spacing: 1px; }
-  #info { font-size: 13px; color: var(--muted); }
-  #info b { color: var(--text); }
-  #palette { padding: 5px 10px; font-size: 12px; background: var(--panel2); border: 1px solid var(--border2); }
-  main { max-width: 1000px; margin: 20px auto; padding: 0 16px; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 var(--sans); }
+  a { color: var(--muted); } a:hover { color: var(--text); }
   .hidden { display: none !important; }
   .muted { color: var(--muted); }
   .err { color: var(--err); min-height: 1.4em; margin: 6px 0; }
   .ok { color: var(--ok); }
-  button { background: var(--key); color: var(--text); border: 0; border-radius: 4px;
-           font: inherit; font-weight: 600; cursor: pointer; padding: 10px 16px; }
-  button.go { background: #3F7A45; color: #fff; }
-  body.hc button.go { background: #2F6EA8; }
-  button:disabled { opacity: .4; cursor: default; }
-  input { background: var(--panel); color: var(--text); border: 1px solid var(--border2);
-          border-radius: 4px; padding: 10px; font: inherit; min-width: 0; }
-  .cap { font-size: 11px; letter-spacing: 1px; color: var(--muted); margin: 0 0 8px; font-weight: 700; text-transform: uppercase; }
-  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; }
-  .row2 { display: flex; gap: 12px; }
-  .row2 > * { flex: 1; min-width: 0; }
+  .c-them { color: var(--them); } .c-you { color: var(--you); }
+  button { background: #3A3B42; color: var(--text); border: 0; border-radius: 8px; font: 600 14px var(--sans); cursor: pointer; padding: 10px 16px; min-height: 44px; }
+  button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.go { background: var(--go); color: #fff; font-weight: 700; }
+  button.ghost { background: transparent; border: 1px solid var(--border2); }
+  input { background: var(--panel); color: var(--text); border: 1px solid var(--border2); border-radius: 8px; padding: 10px; font: inherit; min-width: 0; min-height: 44px; }
+  .cap { font: 600 12px var(--sans); letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; text-transform: uppercase; }
+  .ib { width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .ib[aria-pressed="true"] { background: #24262C; border-color: var(--muted); }
+  svg { flex: none; }
+
+  /* header */
+  header { display: flex; align-items: center; gap: 12px 20px; padding: 0 32px; min-height: 60px; border-bottom: 1px solid var(--line); background: var(--hdr); }
+  .brand { font: 700 17px var(--disp); letter-spacing: .08em; white-space: nowrap; }
+  .brand .short, #info .short { display: none; }
+  #info { font-size: 14px; color: var(--muted); min-width: 0; }
+  #info b { color: var(--text); font-weight: 600; }
+  .sp { flex: 1; }
+  #right { display: flex; align-items: center; gap: 8px; }
+  .chip { font: 700 12px var(--sans); letter-spacing: .06em; padding: 6px 10px; border-radius: 6px; white-space: nowrap; border: 1px solid transparent; }
+  .chip.turn { background: var(--ok); color: #0E0F12; }
+  .chip.wait { color: var(--muted); border-color: #5A5C66; }
+  .chip.choose { display: inline-flex; align-items: baseline; gap: 8px; padding: 4px 12px; border: 1.5px solid var(--you); color: var(--you); font-weight: 600; border-radius: 8px; }
+  .chip.choose b { font: 700 20px var(--disp); color: var(--text); letter-spacing: 0; }
+  .menuwrap { position: relative; }
+  #menu { position: absolute; right: 0; top: 50px; z-index: 20; min-width: 180px; background: var(--panel2); border: 1px solid var(--border2); border-radius: 10px; padding: 6px; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  #menu a, #menu button { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 6px; color: var(--text); text-decoration: none; font: 500 14px var(--sans); background: transparent; text-align: left; }
+  #menu a:hover, #menu button:hover { background: #2A2C33; }
+
+  main { max-width: 1440px; margin: 0 auto; padding: 28px 32px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
   .form { display: flex; gap: 8px; }
   .form input { flex: 1; }
-  /* lobby */
   .card { max-width: 440px; }
-  .card h2 { margin: 0 0 10px; font-size: 16px; }
+  .card h2 { margin: 0 0 10px; font: 700 18px var(--disp); }
   .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
-  .facts div { background: var(--panel2); border: 1px solid var(--border); border-radius: 4px; padding: 8px; }
-  .facts b { display: block; font-size: 18px; }
+  .facts div { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+  .facts b { display: block; font: 700 18px var(--disp); }
   .facts span { font-size: 10px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
-  /* choose */
-  #secret { font-size: 32px; font-weight: 700; letter-spacing: 8px; text-transform: uppercase; width: 100%; padding: 8px 12px; }
-  .secretrow { display: flex; gap: 10px; align-items: stretch; max-width: 460px; }
-  .secretrow button { white-space: nowrap; }
-  #expo { margin: 12px 0 0; min-height: 1.5em; font-variant-numeric: tabular-nums; }
-  #expo .low { color: var(--err); font-weight: 700; }
-  details { margin-top: 18px; max-width: 460px; }
-  summary { cursor: pointer; color: var(--muted); font-size: 12px; letter-spacing: 1px; font-weight: 700; text-transform: uppercase; }
-  details ol { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
-  /* clocks */
-  .pill { background: var(--panel2); border: 1px solid var(--border); border-radius: 5px; padding: 4px 10px;
-          font-size: 12px; letter-spacing: .5px; white-space: nowrap; }
-  .pill b { font-size: 16px; margin-left: 6px; color: var(--text); font-variant-numeric: tabular-nums; }
-  .pill.turn { border-color: var(--ok); }
-  .pill.turn b { color: var(--ok); }
-  /* meters */
-  .meters { margin-bottom: 16px; }
-  .mcard .top { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; letter-spacing: 1px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
-  .big { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 6px 0 4px; }
-  .big small { font-size: 13px; font-weight: 400; color: var(--muted); }
-  .bar { height: 8px; background: var(--empty); border-radius: 4px; overflow: hidden; }
-  .bar i { display: block; height: 100%; }
-  #bthem { background: var(--them); } #byou { background: var(--you); }
-  .mcard.them .big { color: var(--them); } .mcard.you .big { color: var(--you); }
-  /* guesses */
-  .board { display: flex; flex-direction: column; gap: 5px; }
-  .grow { display: flex; gap: 10px; align-items: center; border-left: 3px solid var(--border2); padding-left: 6px; }
-  .grow.mine { border-left-color: var(--me); }
-  .grow.theirs { border-left-color: var(--you); border-left-style: dashed; }  /* dashed: not color alone */
-  .grow .tiles { display: flex; gap: 5px; }
-  .strip { display: flex; gap: 2px; }
+  /* demo caption card (?auto=1): sits in the rail while playing, at the top of the page otherwise */
+  #demonote { background: var(--panel); border: 1.5px solid var(--go); border-radius: 12px; padding: 14px 16px; margin: 0 0 14px; max-width: 720px; display: flex; flex-direction: column; gap: 10px; }
+  #demonote.inrail { max-width: none; margin: 0; }
+  .dn-top { display: flex; align-items: center; gap: 10px; font: 600 12px var(--sans); letter-spacing: .08em; color: var(--ok); }
+  .dn-step { margin-left: auto; white-space: nowrap; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+  .dn-kind { font: 600 12px var(--sans); letter-spacing: .06em; margin-bottom: 4px; }
+  .dn-text { font-size: 16px; line-height: 1.5; }
+  .dn-text i { font-style: normal; color: var(--you); }
+  .dn-next { font-size: 13px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 10px; }
+  .dn-bot { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .dn-paused { font-size: 12px; color: var(--yellow); }
+  .dn-ctl { display: flex; gap: 8px; }
+  .dn-ctl button { flex: 1; background: var(--panel2); border: 1px solid var(--border2); padding: 0 8px; white-space: nowrap; }
+  .dn-ctl button.spd { flex: none; min-width: 56px; background: transparent; color: var(--muted); }
+  .dn-ctl button.go { background: var(--go); border-color: var(--go); display: none; }
+  .dn-take { display: flex; align-items: center; gap: 12px; border-top: 1px dashed var(--border2); padding-top: 10px; font-size: 13px; color: var(--muted); }
+  .dn-take span { flex: 1; }
+  .dn-take button { background: var(--go); color: #fff; font-weight: 700; padding: 0 16px; }
+  #demonote.mine .dn-ctl, #demonote.mine .dn-take { display: none; }
+  .chip.dn { background: #C9CBD3; color: #0E0F12; font-size: 11px; padding: 3px 8px; border-radius: 5px; }
+  body.autorun #kb, body.autorun #guessform, body.autorun .kbnote { display: none; }
+  body.autorun #powers, body.autorun #pwpanel { pointer-events: none; }
+  .acts { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; width: 340px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
+  .acts .cap { margin: 0; }
+  .acts a { display: flex; align-items: center; justify-content: center; text-decoration: none; text-align: center; border-radius: 10px; font: 600 15px var(--sans); color: var(--text); border: 1px solid var(--border2); min-height: 48px; padding: 0 12px; }
+  .acts a.go { background: var(--go); border-color: var(--go); color: #fff; font: 700 16px var(--sans); min-height: 52px; }
+  .acts .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .acts .grid a { min-height: 44px; border-radius: 8px; border-color: var(--border); color: var(--soft); font-size: 13px; }
+  .hero .why { margin: 10px 0 0; max-width: 680px; font-size: 16px; line-height: 1.55; color: var(--soft); }
+  /* a row the page's own check caught (demo 2): its own state, not orange (your word) or green (your turn) */
+  .brow.bad { outline: 2px solid var(--err); outline-offset: 2px; background: #1F1216; border-radius: 12px; padding: 14px 0; border-top-color: transparent; }
+  .brow .srv { display: flex; flex-direction: column; gap: 6px; --tw: 30px; }
+  .brow .srv .lb { font: 600 12px var(--sans); color: var(--soft); }
+  .brow .srv .lb.e { color: #FF9AAA; }
+  .brow .srv .tile { border-radius: 4px; font-size: 14px; }
+  .tile.xbad { border: 2px solid var(--err); }
+  .chkmsg { grid-column: 1 / -1; display: flex; gap: 10px; align-items: flex-start; padding: 0 12px; font-size: 14px; line-height: 1.5; color: var(--soft); }
+  .chkmsg b { color: var(--text); }
+  .chkmsg svg { margin-top: 3px; }
+  .evk { font: 700 11px var(--sans); letter-spacing: .08em; margin-right: 8px; }
+
+  /* tiles: right spot = underline bar, in word = dot, in both palettes */
+  .tiles { display: flex; gap: 6px; }
+  .tile { position: relative; width: var(--tw, 44px); height: var(--tw, 44px); flex: none; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+          font: 700 calc(var(--tw, 44px) * .45) var(--disp); text-transform: uppercase; border: 1.5px solid transparent; color: #fff; }
+  .tile.s0 { background: var(--gray); } .tile.s1 { background: var(--yellow); color: var(--ytext); } .tile.s2 { background: var(--green); color: #fff; }
+  .tile.s2::after { content: ""; position: absolute; left: 20%; right: 20%; bottom: 11%; height: max(2px, calc(var(--tw, 44px) * .07)); border-radius: 2px; background: var(--mk2); }
+  .tile.s1::after { content: ""; position: absolute; top: 11%; right: 11%; width: max(4px, calc(var(--tw, 44px) * .14)); aspect-ratio: 1; border-radius: 50%; background: var(--mk1); }
+  .tile.hid { background: transparent; border: 1.5px dashed #4A4C55; color: var(--dim); }
+  .tile.smk { outline: 1.5px dashed #9A9CA5; outline-offset: 1px; }
+  .tile.dt { border: 1.5px dashed var(--them); background: transparent; color: var(--text); }
+  .tile.dy { border: 1.5px dashed var(--you); background: transparent; color: var(--text); }
+  .tile.emp { border: 1.5px dashed #3A3C44; background: transparent; }
+  .strip { display: inline-flex; gap: 2px; vertical-align: middle; }
   .strip i { width: 14px; height: 14px; border-radius: 2px; }
-  .ghdr { font-size: 11px; color: var(--muted); margin: 0 0 6px; }
-  .tile { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
-          font-size: 22px; font-weight: 700; text-transform: uppercase; border: 2px solid var(--empty); }
-  .tile.typed { border-color: var(--muted); }
-  .tile.s0, .tile.s1, .tile.s2 { border: 0; }
-  .s0 { background: var(--gray); } .s1 { background: var(--yellow); color: var(--ytext); }
-  .s2 { background: var(--green); color: #fff; }
-  .tile.hid { border: 2px dashed var(--border2); color: var(--muted); }
-  .grow.event { display: block; font-size: 13px; color: var(--muted); padding: 4px 0 4px 6px; }
-  .grow.event b { color: var(--text); }
-  .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--border2); border-radius: 3px; padding: 1px 5px; }
-  .powers { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
-  .powers button { font-size: 13px; padding: 6px 12px; }
-  .powers button.used { text-decoration: line-through; opacity: .5; }
-  .powers button.armed { border-color: var(--ok); color: var(--ok); }
-  #pwpanel { margin-top: 8px; font-size: 13px; }
-  #demonote { border-left: 3px solid var(--ok); padding: 10px 14px; margin: 0 0 14px; font-size: 14px; line-height: 1.5; }
-  #demonote b.step { color: var(--ok); margin-right: 6px; }
-  .powers button.hint { outline: 2px solid var(--ok); outline-offset: 2px; }
-  .grow.bad { outline: 2px solid var(--err); outline-offset: 3px; border-radius: 4px; }
-  .tag.bad { border-color: var(--err); color: var(--err); }
-  #pwpanel .opts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; max-height: 120px; overflow-y: auto; }
-  #pwpanel .opts button { font-size: 12px; padding: 3px 8px; text-transform: uppercase; }
-  #pwpanel input { width: 3.2em; text-transform: uppercase; text-align: center; font-size: 16px; }
-  #guessform { display: flex; gap: 8px; margin-top: 14px; }
-  #guessform input { flex: 1; font-size: 20px; font-weight: 700; letter-spacing: 6px; text-transform: uppercase; }
-  #preview { min-height: 1.8em; margin: 8px 0 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-  #preview .strip i { width: 16px; height: 16px; }
-  .kb { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
-  .kb div { display: flex; gap: 4px; justify-content: center; }
-  .kb button { padding: 12px 0; flex: 1; min-width: 0; max-width: 40px; text-transform: uppercase; }
-  .kb button.wide { flex: 1.6; max-width: 64px; font-size: 12px; }
-  .kb button.s0 { background: #232326; color: #6A6A72; }
+  .strip .s0 { background: var(--gray); } .strip .s1 { background: var(--yellow); } .strip .s2 { background: var(--green); }
+  .chip.you { background: var(--text); color: #0E0F12; border-color: var(--text); }
+  .chip.opp { color: var(--text); border-color: #5A5C66; }
+  .chip.sm { font-size: 11px; padding: 3px 7px; border-radius: 5px; }
+
+  /* play */
+  .layout { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  #boardcol { flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  #rail { flex: 1 1 340px; max-width: 400px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+  .g3 { display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+  .wp { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .wp.you { background: #1E1510; border: 1.5px solid var(--you); }
+  .wph { display: flex; justify-content: space-between; gap: 8px; font: 600 12px var(--sans); letter-spacing: .08em; }
+  .wph .ws { color: var(--muted); font-weight: 500; letter-spacing: 0; }
+  .wp.them .wl, .wp.them .big, .wp.them .from { color: var(--them); }
+  .wp.you .wl, .wp.you .big, .wp.you .from { color: var(--you); }
+  .wnum { display: flex; align-items: baseline; gap: 10px; }
+  .big { font: 700 52px/1 var(--disp); font-variant-numeric: tabular-nums; }
+  .unit { font-size: 15px; color: var(--muted); }
+  .from { margin-left: auto; font: 600 13px var(--sans); white-space: nowrap; }
+  .bar { height: 8px; border-radius: 4px; background: #24262C; }
+  .wp.you .bar { background: #2E2219; }
+  .bar i { display: block; height: 8px; border-radius: 4px; min-width: 8px; }
+  #bthem { background: var(--them); } #byou { background: var(--you); }
+  .phint { font-size: 13px; color: var(--muted); }
+  .warn { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: #FFD2B0; }
+  .warn svg { margin-top: 1px; }
+  .warn .short { display: none; }
+  .clk { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+  .wp.you .clk { border-top-color: #4A3020; }
+  .clk.idle { opacity: .78; }
+  .clk .r1 { display: flex; align-items: baseline; gap: 8px; }
+  .clk .lab { font: 700 11px var(--sans); letter-spacing: .06em; }
+  .clk .tag { font-size: 12px; color: var(--muted); }
+  .clk .tm { margin-left: auto; font: 700 20px var(--disp); font-variant-numeric: tabular-nums; }
+  .clk .segs { display: grid; grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); gap: 3px; }
+  .clk .segs div { height: 7px; border-radius: 2px; background: #2A2C33; overflow: hidden; }
+  .clk .segs i { display: block; height: 100%; }
+  .clk .pts { font-size: 12px; color: var(--muted); }
+  .clk .short { display: none; }
+  .bhead { font: 600 11px var(--sans); letter-spacing: .08em; color: var(--muted); padding-top: 4px; }
+  .bhead .short { display: none; }
+  #guesses { display: flex; flex-direction: column; margin-top: -8px; }
+  .brow { align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+  .brow.draft { border-top: 1px dashed #3A3C44; background: rgba(255,255,255,.025); padding: 14px 0; }
+  .who { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; align-items: flex-start; min-width: 0; }
+  .who .n { font: 500 12px var(--sans); color: var(--dim); }
+  .who .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .note { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .note b { font-weight: 700; }
+  .note.t b { color: var(--them); } .note.y b { color: var(--you); }
+  .ev { grid-column: 2 / -1; padding-top: 10px; font-size: 14px; color: var(--muted); }
+  .ev b { color: var(--text); }
+  .foot { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+  .foot .sp { flex: 1; }
+  .foot .lg { display: flex; align-items: center; gap: 6px; }
+  .foot .tile { --tw: 16px; border-radius: 3px; }
+
+  /* rail */
+  .rcard { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .rcard h3 { margin: 0; padding: 2px 4px 4px; font: 600 12px var(--sans); letter-spacing: .08em; color: var(--muted); }
+  .pw { display: flex; gap: 12px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border2); background: var(--panel2); color: var(--text); min-height: 56px; width: 100%; font-family: var(--sans); }
+  .pw .pwt { flex: 1; min-width: 0; }
+  .pw .pwt b { display: block; font-size: 15px; }
+  .pw .pwd { display: block; font: 400 13px var(--sans); color: var(--muted); }
+  .pw .pwchip { font: 600 11px var(--sans); color: var(--muted); border: 1px solid #3A3C44; border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
+  .pw.free .pwchip { color: var(--ok); border-color: #2F5A33; }
+  .pw:disabled { opacity: .55; }
+  .pw.used, .pw.zero { border-style: dashed; background: transparent; color: var(--dim); opacity: 1; }
+  .pw.used .pwd, .pw.zero .pwd { color: var(--dim); }
+  .pw.armed { border: 1.5px solid var(--soft); background: #24252B; opacity: 1; }
+  .pw.armed .pwchip { color: var(--text); border-color: var(--soft); }
+  .pw.hint { outline: 2px solid var(--ok); outline-offset: 2px; }
+  .snote, .pres { font-size: 13px; color: var(--soft); line-height: 1.45; padding: 4px 6px; }
+  .pres { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; gap: 10px; align-items: center; }
+  .pres .tile { --tw: 30px; border-color: var(--them); border-radius: 6px; flex: none; }
+  .pres span.t { color: var(--muted); display: block; }
+  .pres b { color: var(--text); }
+  #pwpanel .pp { padding: 14px; border-radius: 10px; display: flex; flex-direction: column; gap: 10px; }
+  #pwpanel .pp.them { border: 1.5px solid var(--them); background: #121C1B; }
+  #pwpanel .pp.you { border: 1.5px solid var(--you); background: #1E1510; }
+  .lgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .lgrid button { min-height: 44px; padding: 0; background: #24262C; border: 1px solid transparent; font: 700 14px var(--sans); border-radius: 6px; }
+  .lgrid button[aria-pressed="true"] { background: #3FBFAE33; border: 1.5px solid var(--them); }
+  .slist { display: flex; flex-direction: column; gap: 6px; max-height: 236px; overflow-y: auto; }
+  .sopt { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid #3A2A1E; cursor: pointer; flex: none; }
+  .sopt.sel { border: 1.5px solid var(--you); background: #2A1C12; }
+  .sopt.cur { opacity: .6; cursor: default; }
+  .sopt input { accent-color: var(--you); min-height: 0; width: 18px; height: 18px; }
+  .sopt .w { font: 700 16px var(--disp); letter-spacing: .1em; }
+  .sopt .n { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .prow { display: flex; gap: 8px; }
+  .prow .pgo { flex: 1; color: #0E0F12; font-weight: 700; }
+  .pgo.teal { background: var(--them); } .pgo.orange { background: var(--you); }
+  .s12 { font-size: 12px; color: var(--muted); } .s13 { font-size: 13px; color: var(--soft); line-height: 1.45; }
+  .kb { display: flex; flex-direction: column; gap: 6px; }
+  .kb .kr { display: flex; gap: 5px; justify-content: center; }
+  .kb button { position: relative; flex: 1; min-width: 0; max-width: 44px; min-height: 48px; height: 48px; padding: 0; border-radius: 6px; text-transform: uppercase; background: #3A3B42; font: 700 15px var(--sans); }
+  .kb button.wide { flex: 1.5; max-width: 72px; font-size: 12px; }
+  .kb button.s0 { background: #212227; color: #6E7079; }
   .kb button.s1 { background: var(--yellow); color: var(--ytext); }
   .kb button.s2 { background: var(--green); color: #fff; }
+  .kb button.hit::after { content: ""; position: absolute; bottom: 4px; left: 50%; margin-left: -7px; width: 14px; height: 3px; border-radius: 2px; background: var(--you); }
+  .kb button:disabled { opacity: 1; }
+  .kb button:disabled.s0, .kb button:disabled.s1, .kb button:disabled.s2 { opacity: .75; }
+  .kbnote { font-size: 12px; color: var(--muted); }
+  .kbnote i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: var(--you); vertical-align: middle; margin: 0 2px; }
+  #guessform { display: flex; gap: 8px; }
+  #guess { flex: 0 1 132px; min-width: 0; font: 700 18px var(--disp); letter-spacing: .12em; text-transform: uppercase; padding: 0 10px; }
+  #guessbtn { flex: 1; min-height: 52px; font-size: 16px; border-radius: 10px; }
+  #msg { margin: 0; min-height: 0; font-size: 13px; }
+  #msg:empty { display: none; }
+  #msg.ok { color: var(--ok); }
+  #log { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--muted); }
+  #log b { color: var(--text); }
+
+  /* choose */
+  .chwrap { max-width: 1280px; margin: 0 auto; padding: 20px 0; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
+  .chl { flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+  .chr { flex: 1 1 480px; min-width: 0; }
+  .eyebrow { font: 600 13px var(--sans); letter-spacing: .08em; color: var(--you); }
+  .chl h1 { margin: 6px 0 0; font: 700 40px/1.15 var(--disp); }
+  .chl p.sub { margin: 10px 0 0; font-size: 15px; color: var(--muted); line-height: 1.5; }
+  .stbox { position: relative; display: flex; gap: 8px; width: max-content; max-width: 100%; }
+  .stbox .big5 { --tw: 72px; width: 72px; height: 72px; border-radius: 8px; border: 2px solid var(--you); background: #1A1410; font-size: 34px; }
+  .stbox .big5.cur { box-shadow: 0 0 0 3px #F08A3C55; }
+  .stbox.off .big5 { border-color: var(--border2); }
+  #secret { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: text; text-transform: uppercase; }
+  .chbtns { display: flex; gap: 12px; flex-wrap: wrap; }
+  .chbtns button { min-height: 52px; border-radius: 10px; font-size: 16px; padding: 0 24px; }
+  .expo { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+  .expo h2 { margin: 0; font: 600 13px var(--sans); letter-spacing: .08em; color: var(--muted); }
+  .expo .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .erow { display: grid; grid-template-columns: 72px minmax(0, 1fr) 48px; gap: 12px; align-items: center; }
+  .erow .w { font: 700 15px var(--disp); letter-spacing: .06em; }
+  .erow .tr { height: 10px; border-radius: 5px; background: #24262C; }
+  .erow .tr i { display: block; height: 10px; border-radius: 5px; }
+  .erow .v { text-align: right; font: 700 16px var(--disp); }
+  .expo .say { font-size: 14px; color: var(--soft); line-height: 1.5; border-top: 1px solid var(--line); padding-top: 12px; }
+  .how { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 24px 26px; display: flex; flex-direction: column; gap: 20px; }
+  .how .hh { display: flex; justify-content: space-between; align-items: center; }
+  .how h2 { margin: 0; font: 600 13px var(--sans); letter-spacing: .08em; color: var(--muted); }
+  .how .hh button { min-height: 44px; background: transparent; color: var(--muted); font-weight: 500; padding: 0 8px; }
+  .step { display: flex; gap: 14px; font-size: 15px; line-height: 1.5; }
+  .step > span.num { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #24262C; display: flex; align-items: center; justify-content: center; font: 700 13px var(--sans); }
+  .step .ex { display: flex; flex-wrap: wrap; gap: 20px; background: #111215; border-radius: 10px; padding: 14px; margin: 12px 0; }
+  .step .ex .lbl { font: 600 11px var(--sans); letter-spacing: .06em; margin-bottom: 6px; }
+  .step .ex .tiles { gap: 4px; --tw: 32px; }
+  .step .ex .tiles .tile { border-radius: 5px; }
+  .step .ex .cap2 { margin-top: 6px; font: 600 12px var(--sans); }
+  .step .sub { font-size: 14px; color: var(--muted); }
+  #rules { background: var(--bg); color: var(--text); border: 1px solid var(--border2); border-radius: 14px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; }
+  #rules::backdrop { background: rgba(0,0,0,.7); }
+
+  /* join screen and lobby */
+  .jw .chl { flex-basis: 480px; }
+  .jw .chl p.sub { font-size: 16px; line-height: 1.55; color: var(--soft); max-width: 520px; }
+  .jw .eyebrow { color: var(--muted); }
+  .jform .cap { display: block; }
+  .jrow { display: flex; gap: 12px; flex-wrap: wrap; }
+  .jname { flex: 1 1 220px; min-height: 56px; border-radius: 10px; font: 600 20px var(--sans); padding: 0 16px; border-color: var(--border2); }
+  .jrow button { min-height: 56px; min-width: 120px; border-radius: 10px; font-size: 16px; }
+  .jform .err { margin: 8px 0 0; }
+  .share { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; max-width: 520px; }
+  .share .cap { margin: 0; }
+  .srow { display: flex; gap: 10px; align-items: stretch; }
+  .srow code { flex: 1; min-width: 0; display: flex; align-items: center; background: #111215; border: 1px solid var(--border2); border-radius: 8px; padding: 0 12px; min-height: 44px; font: 600 15px ui-monospace, Menlo, monospace; color: var(--text); overflow-wrap: anywhere; user-select: all; }
+  .srow button { min-width: 84px; }
+  #lobby .panel .facts { grid-template-columns: repeat(2, 1fr); margin-bottom: 0; }
+  .pulse { display: inline-block; vertical-align: middle; margin-top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); margin-right: 10px; animation: pl 1.4s ease-in-out infinite; }
+  @keyframes pl { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
   /* game over */
-  .overgrid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
-  .overgrid > div, .panel { min-width: 0; }
-  .chartwrap { overflow-x: auto; padding-bottom: 4px; }
-  .chart { display: flex; align-items: flex-end; gap: 6px; min-width: min-content; }
-  .grp { width: 58px; flex: none; text-align: center; font-size: 11px; color: var(--muted); }
-  .bars { height: 150px; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
-  .bars div { width: 20px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
-  .bars span { font-size: 10px; color: var(--text); font-variant-numeric: tabular-nums; }
-  .bars i { display: block; width: 100%; min-height: 2px; border-radius: 2px 2px 0 0; }
-  .bars .t i { background: var(--them); } .bars .y i { background: var(--you); }
-  .grp b { display: block; color: var(--text); margin-top: 4px; letter-spacing: .5px; }
-  .legend { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
-  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
-  .legend i:first-child { margin-left: 0; }
-  .moment { margin-top: 12px; border-color: #5A4524; background: #1D1810; }
-  table { border-collapse: collapse; width: 100%; }
-  td, th { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
-  th { font-size: 11px; color: var(--muted); font-weight: 700; }
-  td:first-child, th:first-child { text-align: left; }
-  tr.total td { font-size: 20px; font-weight: 700; border-bottom: 0; }
-  @media (max-width: 560px) {
-    .overgrid { grid-template-columns: minmax(0, 1fr); }
-    .row2 { flex-direction: column; }
-    .facts { grid-template-columns: repeat(2, 1fr); }
-    .tile { width: 36px; height: 36px; font-size: 20px; }
-    .grow .tiles { gap: 4px; } .grow { gap: 8px; }
-    #secret { font-size: 26px; letter-spacing: 5px; }
+  .ov { max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  .hero { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-end; justify-content: space-between; }
+  .hero .l { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .hero h1 { margin: 6px 0 0; font: 700 44px/1.1 var(--disp); }
+  .secrets { display: flex; flex-wrap: wrap; gap: 32px; }
+  .secrets .lbl { font: 600 11px var(--sans); letter-spacing: .08em; margin-bottom: 8px; }
+  .secrets .tiles .tile { --tw: 48px; border: 2px solid; background: transparent; color: var(--text); }
+  .secrets .t .tile { border-color: var(--them); } .secrets .y .tile { border-color: var(--you); }
+  .nextcard { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; width: 340px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; }
+  .nextcard .r { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--muted); }
+  .nextcard .r b { color: var(--text); }
+  #startnext { min-height: 52px; font-size: 16px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding: 6px 12px; }
+  #startnext small { font: 500 12px var(--sans); opacity: .85; }
+  .nextcard .s13 { color: var(--muted); }
+  .ovcols { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .ovmain { flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  .ovside { flex: 1 1 340px; max-width: 400px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  .ocard { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; min-width: 0; }
+  .ocard h2 { margin: 0 0 8px; font: 600 13px var(--sans); letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+  .ctop { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+  .ctop h2 { margin: 0; }
+  .lgd { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .lgd span { display: flex; align-items: center; gap: 6px; }
+  .lgd i { width: 14px; height: 3px; display: inline-block; }
+  .chartwrap { overflow-x: auto; margin-top: 8px; }
+  .chartwrap svg { display: block; width: 100%; min-width: 560px; height: auto; font-family: var(--sans); }
+  .moment { background: #1E1510; border: 1px solid #5A3A22; border-radius: 14px; padding: 18px 22px; display: flex; flex-direction: column; gap: 6px; }
+  .moment .k { font: 600 12px var(--sans); letter-spacing: .08em; color: var(--you); }
+  .moment .m { font-size: 17px; line-height: 1.5; }
+  .fb { --tw: 32px; }
+  .fb .tiles { gap: 4px; align-items: center; }
+  .fb .tile { border-radius: 5px; }
+  .fb .g3 { grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  .fb .hd { font: 600 11px var(--sans); letter-spacing: .08em; color: var(--muted); padding-bottom: 8px; }
+  .fb .rw { align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .fb .rw .chip { justify-self: start; }
+  .fb .rw.bad { outline: 2px solid var(--err); outline-offset: 2px; border-radius: 6px; }
+  .fb .rw .nt { margin-left: 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .fb .ev { padding: 0; }
+  .sc { display: grid; grid-template-columns: minmax(0, 1fr) 56px 56px; gap: 0 8px; font-size: 15px; }
+  .sc > span { padding: 10px 0; border-top: 1px solid var(--line); }
+  .sc > .hd { border: 0; text-align: right; font: 600 12px var(--sans); color: var(--muted); padding: 6px 0; }
+  .sc .v { text-align: right; font-weight: 600; }
+  .sc .rule { display: block; font-size: 12px; color: var(--muted); }
+  .sc .tot { padding: 12px 0 2px; border-top-color: #3A3C44; font: 700 20px var(--disp); }
+  .sc .tot.v { font-size: 24px; text-align: right; }
+  .mline { display: flex; justify-content: space-between; font-size: 15px; }
+  .mbar { height: 6px; border-radius: 3px; background: #24262C; display: flex; margin: 8px 0; }
+  .mbar i { display: block; background: var(--text); border-radius: 3px; }
+  .ovmsg { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 24px; max-width: 520px; }
+
+  @media (max-width: 760px) {
+    header { padding: 0 8px 0 16px; min-height: 52px; gap: 8px; }
+    .brand .full, #info .full { display: none; } .brand .short, #info .short { display: inline; }
+    .brand { font-size: 15px; letter-spacing: .06em; }
+    #info { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chip { font-size: 11px; padding: 4px 8px; border-radius: 5px; }
+    .chip.choose b { font-size: 16px; }
+    .ib { border: 0; }
+    main { padding: 12px 12px 0; }
+    .layout { gap: 10px; }
+    #boardcol { gap: 10px; flex-basis: 100%; }
+    .g3 { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; --tw: 28px; }
+    .panels { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+    .panels > .spc { display: none; }
+    .wp { border-radius: 10px; padding: 10px 12px; gap: 4px; }
+    .wph { font-size: 10px; } .wph .ws, .phint, .unit .long { display: none; }
+    .big { font-size: 30px; line-height: 1.1; } .unit { font-size: 12px; } .from { font-size: 11px; }
+    .bar, .bar i { height: 6px; } .bar i { min-width: 6px; }
+    .clk { padding-top: 7px; gap: 4px; }
+    .clk .long { display: none; } .clk .short { display: inline; }
+    .clk .lab { font-size: 10px; } .clk .tag { font-size: 10px; } .clk .tm { font-size: 14px; }
+    .clk .segs { gap: 1px; } .clk .segs div { height: 4px; border-radius: 0; }
+    .clk .pts { display: none; }
+    .warn { font-size: 12px; background: #1E1510; border-radius: 8px; padding: 8px 10px; align-items: center; }
+    .warn .long { display: none; } .warn .short { display: inline; }
+    .bhead { font-size: 10px; letter-spacing: .04em; white-space: nowrap; } .bhead .long { display: none; } .bhead .short { display: inline; }
+    #guesses { margin-top: -4px; }
+    .brow { padding: 7px 0; }
+    .tiles { gap: 3px; }
+    .who { padding-top: 5px; } .who .n { display: none; }
+    .who .chip { font-size: 10px; padding: 3px 4px; width: 100%; text-align: center; border-radius: 5px; }
+    .note { margin-top: 4px; font-size: 11px; } .note .long { display: none; }
+    .note b { font-weight: 700; }
+    .brow.draft { padding: 7px 0; }
+    .foot { font-size: 11px; gap: 4px 12px; padding-top: 8px; } .foot .sp { display: none; }
+    .tile.s2::after, .tile.s1::after { }
+    #rail { position: sticky; bottom: 0; z-index: 5; flex-basis: 100%; max-width: none; margin: 0 -12px; padding: 8px 8px 12px; gap: 6px; background: var(--hdr); border-top: 1px solid var(--line); max-height: 72vh; overflow-y: auto; }
+    #rail #pwpanel { order: -1; }
+    .rcard { padding: 0; border: 0; background: transparent; gap: 0; }
+    .rcard h3, .pw .pwd, .pw .pwchip:not(.num), #powers .snote, #powers .pres, #log { display: none; }
+    #powers { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .pw { min-height: 44px; height: 44px; padding: 0 8px; justify-content: center; gap: 6px; border-radius: 8px; width: auto; }
+    .pw .pwt b { font-size: 13px; font-weight: 600; }
+    .pw .pwt { flex: none; }
+    .pw .pwchip.num { border: 0; padding: 0; font-size: 12px; }
+    .pw svg { width: 16px; height: 16px; }
+    .kb { gap: 4px; } .kb .kr { gap: 4px; } .kb button { min-height: 44px; height: 44px; font-size: 14px; border-radius: 5px; }
+    .kbnote { display: none; }
+    #guess { flex-basis: 110px; }
+    #guessbtn { min-height: 48px; }
+    .chwrap { gap: 24px; padding: 8px 0 20px; } .chl h1 { font-size: 28px; }
+    .stbox .big5 { --tw: 56px; width: 56px; height: 56px; font-size: 28px; }
+    .how { padding: 18px; }
+    .hero h1 { font-size: 30px; } .secrets .tiles .tile { --tw: 40px; }
+    .ocard { padding: 16px; } .moment { padding: 16px; }
+    .fb { --tw: 24px; } .fb .g3 { grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+    .fb .tiles { gap: 2px; } .fb .rw .nt { display: none; }
+    .fb .hd .long { display: none; }
+    .facts { grid-template-columns: repeat(2, 1fr); } .nextcard, .acts { width: 100%; }
+    #demonote { position: sticky; top: 0; z-index: 6; margin: 0 -12px 8px; border-radius: 0; border-width: 0 0 1.5px; padding: 8px 12px; gap: 6px; max-width: none; }
+    .dn-text { font-size: 13px; line-height: 1.4; } .dn-kind { margin-bottom: 2px; } .dn-next, .dn-take, .dn-bot { display: none; }
+    .dn-ctl button { font-size: 13px; padding: 0 6px; } .dn-ctl button.go { display: block; } .dn-ctl button.spd { min-width: 44px; }
+    .brow.bad { padding: 8px 0; }
+    .brow .srv { --tw: 24px; } .chkmsg { padding: 0 8px; font-size: 12px; }
+    .hero .why { font-size: 14px; }
   }
+  @media (min-width: 761px) { .fb .hd .short { display: none; } }
 </style>
 </head>
 <body>
 <header>
-  <div class="hl"><h1>DOUBLE EDGE</h1><span id="info"></span></div>
-  <div class="hr"><a id="hub" class="hidden" style="color:inherit;margin-right:12px;font-size:13px">← all demos</a><span id="right"></span><button id="palette" title="Toggle color palette">colors</button></div>
+  <div class="brand"><span class="full">DOUBLE EDGE</span><span class="short">DE</span></div>
+  <span id="demochip" class="chip dn hidden"></span>
+  <div id="info"></div>
+  <div class="sp"></div>
+  <span id="right"></span>
+  <button id="palette" class="ib" type="button" aria-label="High-contrast colors" aria-pressed="false" title="High-contrast colors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18"></path><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"></path></svg></button>
+  <div class="menuwrap">
+    <button id="menubtn" class="ib" type="button" aria-label="Menu: all demos, rules" aria-haspopup="true" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+    <div id="menu" class="hidden"><a id="hub" class="hidden">All demos</a><button id="howbtn" type="button">How to play</button></div>
+  </div>
 </header>
 <main>
-  <div id="demonote" class="panel hidden"></div>
+  <div id="demonote" class="hidden" aria-live="polite">
+    <div class="dn-top"><span id="dn-title"></span><span class="dn-step" id="dn-step"></span></div>
+    <div id="dn-body"></div>
+    <div class="dn-ctl"><button type="button" id="dn-pause">Pause</button><button type="button" id="dn-next">Next step →</button><button type="button" id="dn-speed" class="spd" aria-label="Playback speed">1×</button><button type="button" class="go" data-take>Take over</button></div>
+    <div class="dn-take"><span>The demo plays your side. You can stop it and finish the game yourself.</span><button type="button" data-take>Take over</button></div>
+  </div>
   <section id="join">
-    <p class="cap">Your name</p>
-    <form id="joinform" class="form" style="max-width:360px"><input id="name" placeholder="your name" maxlength="12" autofocus>
-      <button class="go">Join</button></form>
-    <p id="joinerr" class="err"></p>
+    <div class="chwrap jw">
+      <div class="chl">
+        <div>
+          <div class="eyebrow">1 VS 1 · WORD DUEL</div>
+          <h1>Hide a word. Hunt theirs.</h1>
+          <p class="sub">Each of you hides a five-letter word and guesses the other's. Every guess is colored on both words, so each guess also gives a little of yours away.</p>
+        </div>
+        <form id="joinform" class="jform">
+          <label class="cap" for="name">Your name</label>
+          <div class="jrow"><input id="name" class="jname" placeholder="Type a name" maxlength="12" autofocus autocomplete="off">
+            <button class="go">Join</button></div>
+          <p id="joinerr" class="err"></p>
+        </form>
+      </div>
+      <div class="chr"><div class="how" id="joinhow"></div></div>
+    </div>
   </section>
 
   <section id="lobby" class="hidden">
-    <div class="panel card">
-      <h2>Waiting for opponent...</h2>
-      <div class="facts" id="facts"></div>
-      <p class="muted" id="lobbyinfo" style="margin:0"></p>
+    <div class="chwrap jw">
+      <div class="chl">
+        <div>
+          <div class="eyebrow" id="lobbyeye">PLAY A FRIEND</div>
+          <h1 id="lobbyh1">Waiting for your friend</h1>
+          <p class="sub" id="lobbysub">The game starts as soon as they join.</p>
+        </div>
+        <div class="share" id="sharebox">
+          <div class="cap">Share this address</div>
+          <div class="srow"><code id="shareurl"></code><button type="button" class="ghost" id="copybtn">Copy</button></div>
+          <p class="muted" id="lobbyinfo" style="margin:0"></p>
+        </div>
+      </div>
+      <div class="chr"><div class="panel"><div class="cap">This match</div><div class="facts" id="facts"></div></div></div>
     </div>
   </section>
 
   <section id="choose" class="hidden">
-    <p class="cap">Your secret</p>
-    <form id="secretform" class="secretrow"><input id="secret" placeholder="_____" maxlength="5"
-      autocomplete="off" autocapitalize="off" spellcheck="false"> <button id="secretbtn" class="go">Lock it in</button></form>
-    <p id="expo"></p>
-    <p class="err" id="secreterr"></p>
-    <p class="ok" id="secretok"></p>
-    <details id="how"><summary>How to play</summary>
-      <ol>
-        <li>Each of you picks a secret word and hunts the other's.</li>
-        <li>Turns alternate. Every guess shows colors on both words.</li>
-        <li>You both see every guess, so your word leaks as they play.</li>
-        <li>First to find the other's word wins.</li>
-        <li>Power-ups, once each per game: <b>Smoke</b> hides your next guess's colors on your
-          word from them; <b>Probe</b> asks if a letter is in their word; <b>Swap</b> trades
-          your word for another that fits everything they've seen. Probe and Swap use your
-          turn, not a guess.</li>
-      </ol>
-    </details>
+    <div class="chwrap">
+      <div class="chl">
+        <div>
+          <div class="eyebrow">YOUR SECRET</div>
+          <h1 id="chh1">Pick a word your opponent will struggle to find.</h1>
+          <p class="sub" id="chsub"></p>
+        </div>
+        <form id="secretform" style="display:flex;flex-direction:column;gap:24px">
+          <div class="stbox" id="stbox"><div class="tiles" id="stiles" style="gap:8px"></div>
+            <input id="secret" maxlength="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your secret word, 5 letters"></div>
+          <div class="chbtns"><button id="secretbtn" class="go">Lock in</button>
+            <button type="button" id="pickbtn" class="ghost">Pick one for me</button></div>
+        </form>
+        <p class="err" id="secreterr" style="margin:-12px 0 0"></p>
+        <p class="ok" id="secretok" style="margin:-12px 0 0"></p>
+        <div class="expo" id="expocard"></div>
+      </div>
+      <div class="chr" id="howcol"></div>
+    </div>
   </section>
 
   <section id="play" class="hidden">
-    <div class="row2 meters">
-      <div class="panel mcard them"><div class="top"><span>Their word</span></div>
-        <div class="big" id="nthem"></div><div class="bar"><i id="bthem"></i></div></div>
-      <div class="panel mcard you"><div class="top"><span>Your word</span></div>
-        <div class="big" id="nyou"></div><div class="bar"><i id="byou"></i></div></div>
+    <div class="layout">
+      <div id="boardcol">
+        <div class="g3 panels">
+          <div class="spc"></div>
+          <div class="wp them">
+            <div class="wph"><span class="wl">THEIR WORD</span><span class="ws">you're hunting it</span></div>
+            <div class="wnum"><span class="big" id="nthem"></span><span class="unit" id="uthem"></span><span class="from" id="fthem"></span></div>
+            <div class="bar"><i id="bthem"></i></div>
+            <div class="phint" id="hthem">Lower is better for you.</div>
+            <div class="clk" id="clk-them"></div>
+          </div>
+          <div class="wp you">
+            <div class="wph"><span class="wl">YOUR WORD</span><span class="ws">they're hunting it</span></div>
+            <div class="wnum"><span class="big" id="nyou"></span><span class="unit" id="uyou"></span><span class="from" id="fyou"></span></div>
+            <div class="bar"><i id="byou"></i></div>
+            <div class="warn hidden" id="warn"></div>
+            <div class="phint" id="hyou">Higher is better for you.</div>
+            <div class="clk" id="clk-you"></div>
+          </div>
+        </div>
+        <div class="g3 bhead"><span><span class="long">GUESS</span></span><span class="c-them"><span class="long">COLORS ON THEIR WORD</span><span class="short">THEIR WORD</span></span><span class="c-you"><span class="long">COLORS ON YOUR WORD</span><span class="short">YOUR WORD</span></span></div>
+        <div id="guesses"></div>
+        <div class="foot"><span id="used"></span><span class="sp"></span>
+          <span class="lg"><span class="tile s2"></span>right spot</span>
+          <span class="lg"><span class="tile s1"></span>in word</span>
+          <span class="lg"><span class="tile hid"></span>smoked, hidden from you</span></div>
+      </div>
+      <aside id="rail" aria-label="Power-ups and keyboard">
+        <div class="rcard" id="powers">
+          <h3>POWER-UPS · ONCE EACH</h3>
+          <button type="button" id="pw-smoke" class="pw"></button>
+          <button type="button" id="pw-probe" class="pw"></button>
+          <button type="button" id="pw-swap" class="pw"></button>
+          <div class="snote hidden" id="smokenote"></div>
+          <div class="pres hidden" id="proberes"></div>
+        </div>
+        <div id="pwpanel" class="hidden"></div>
+        <div class="kb" id="kb"></div>
+        <div class="kbnote">Keys show their word. <i></i> marks letters that hit your word.</div>
+        <p class="err" id="msg"></p>
+        <form id="guessform"><input id="guess" placeholder="guess" maxlength="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your guess"><button class="go" id="guessbtn">Guess</button></form>
+        <div id="log"></div>
+      </aside>
     </div>
-    <p class="ghdr">tiles: their word · squares: yours</p>
-    <div class="board" id="guesses"></div>
-    <form id="guessform"><input id="guess" placeholder="guess" maxlength="5" autocomplete="off"
-      autocapitalize="off" spellcheck="false"><button class="go" id="guessbtn">Guess</button></form>
-    <div id="preview"></div>
-    <div class="powers" id="powers">
-      <button type="button" id="pw-smoke" title="Hide your next guess's colors on your word from them (not a turn)">Smoke</button>
-      <button type="button" id="pw-probe" title="Ask whether a letter is in their word (uses your turn, not a guess)">Probe</button>
-      <button type="button" id="pw-swap" title="Trade your word for another that fits everything they've seen (uses your turn, not a guess)">Swap</button>
-    </div>
-    <div id="pwpanel" class="hidden"></div>
-    <p class="err" id="msg"></p>
-    <div class="kb" id="kb"></div>
   </section>
 
-  <section id="over" class="hidden">
-    <div id="overbody">
-      <p class="muted" id="oversecrets" style="margin:0 0 12px"></p>
-      <div class="overgrid">
-        <div>
-          <p class="cap">Answers still possible after each turn (log scale)</p>
-          <p class="legend" id="legend"></p>
-          <div class="panel"><div class="chartwrap"><div class="chart" id="chart"></div></div></div>
-          <div class="panel moment" id="moment"></div>
-        </div>
-        <div>
-          <p class="cap">Game score</p>
-          <div class="panel"><table id="scores"></table></div>
-          <div class="panel hidden" id="matchbox" style="margin-top:12px"></div>
-        </div>
-      </div>
-    </div>
-  </section>
+  <section id="over" class="hidden"><div class="ov" id="overbody"></div></section>
 
   <section id="error" class="hidden"><h2 class="err" id="errtext"></h2></section>
 </main>
+<dialog id="rules"><div class="how" id="rulesbody"></div></dialog>
 
 <script>
 { const hub = new URLSearchParams(location.search).get("hub");  // set by python -m demo.showcase
   if (hub && /^https?:\/\//.test(hub)) { const a = document.getElementById("hub"); a.href = hub; a.classList.remove("hidden"); } }
 const $ = id => document.getElementById(id);
-const S = { name: "", phase: "join", opp: "", maxG: 7, games: 1, game: 0, mySecret: "",
+const S = { name: "", pid: "", phase: "join", opp: "", maxG: 7, games: 1, game: 0, mySecret: "",
             turns: [], used: {}, cands: {}, toMove: null, clocks: {}, clockAt: 0,
             secretEnd: 0, buf: "", over: false, finished: false, hist: [], mine: [], joined: null,
-            pw: {}, armed: false, shownMine: [], oppProbes: [], panel: null, lastAct: "" };
+            pw: {}, pwTurn: {}, armed: false, shownMine: [], oppProbes: [], panel: null, lastAct: "",
+            probeSel: "", swapSel: "", match: {}, last: null, held: null, heldQ: [], results: null, left: "" };
 let ws = null;
 
 // ==PURE== (no DOM below this line until ==/PURE==; the checks extract this block)
@@ -321,20 +636,57 @@ function keyMoment(hist, me, opp) {
   }
   return "";
 }
+// What a guess is expected to leave: the candidates fall into groups by the colors `word` would
+// get; if their word is uniformly one of them, the expected group size is sum(size^2) / N.
+function expectedLeft(cands, word) {
+  if (!cands.length) return 0;
+  const groups = {};
+  for (const a of cands) { const p = feedback(word, a); groups[p] = (groups[p] || 0) + 1; }
+  let s = 0;
+  for (const k in groups) s += groups[k] * groups[k];
+  return s / cands.length;
+}
+// The last turn that changed a count, for the key-moment line: {i, k: "you"|"them", from, to}.
+function keyMomentInfo(hist) {
+  for (const k of ["you", "them"])
+    for (let i = hist.length - 1; i >= 1; i--)
+      if (hist[i][k] !== hist[i - 1][k]) return { i, k, from: hist[i - 1][k], to: hist[i][k] };
+  return null;
+}
 // ==/PURE==
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
 const fmt = n => n === undefined ? "all" : Number(n).toLocaleString("en-US");
 const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const dn = n => n === "bot" ? "Bot" : n;
+const isBot = () => !!(S.joined && S.joined.opponent === "bot");
+const oppDn = () => S.opp ? dn(S.opp) : isBot() ? "Bot" : "your opponent";
+const BOT_COST = 15;   // seconds the server charges a bot per move (its default)
+const ICON = {
+  smoke: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 17a4 4 0 0 1 .5-8A5.5 5.5 0 0 1 17 8a4.5 4.5 0 0 1 1 9z"></path></svg>`,
+  probe: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"></circle><path d="m15 15 5 5"></path></svg>`,
+  swap: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"></path></svg>`,
+  warn: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F08A3C" stroke-width="2" aria-hidden="true"><path d="M12 3 2 20h20z"></path><path d="M12 10v4M12 17v.5"></path></svg>`,
+};
 
 function show(phase) {
   S.phase = phase;
   for (const id of ["join", "lobby", "choose", "play", "over", "error"]) $(id).classList.toggle("hidden", id !== phase);
-  if (phase !== "play" && phase !== "over") $("right").innerHTML = "";
+  if (phase !== "play" && phase !== "choose") { $("right").innerHTML = ""; $("right")._h = ""; }
+  if (phase === "over") drawOver();
   render();
+  drawInfo();
+  placeNote();
 }
 function fail(reason) { S.finished = true; $("info").textContent = ""; $("errtext").textContent = reason; show("error"); }
 function gameOf() { return S.games > 1 ? `Game ${S.game} of ${S.games}` : "Game"; }
+function drawInfo() {
+  if (S.phase === "join" || S.phase === "lobby") { $("info").innerHTML = S.name ? `<b>${esc(S.name)}</b>` : ""; return; }
+  if (S.phase === "error") { $("info").innerHTML = ""; return; }
+  const vs = S.opp || isBot() ? ` · vs <b>${esc(oppDn())}</b>` : "";
+  const tail = S.phase !== "over" ? "" : S.left ? " · forfeit" : S.finished ? " · match over" : " · finished";
+  $("info").innerHTML = `<span class="full">${gameOf()}${vs}${tail}</span><span class="short">${S.games > 1 ? `G${S.game}/${S.games}` : "Game"}</span>`;
+}
 
 function connect(name) {
   if (ws && ws.readyState <= WebSocket.OPEN) return;   // already joining: ignore a double click
@@ -356,42 +708,63 @@ function resultParts(o) {
 }
 
 function apply(m) {
-  try { applyMsg(m); } finally { if (typeof autoEvent === "function") autoEvent(m); }
+  try {
+    if (S.held && !["choose_secret", "left", "error", "results"].includes(m.type)) S.heldQ.push(m);  // not yet: we are still on the results
+    else applyMsg(m);
+  } finally { if (typeof autoEvent === "function") autoEvent(m); }
+}
+// The server sends the next game's choose_secret right after game_over. Keep the results up until the player is ready.
+function releaseNext() {
+  const h = S.held; if (!h) return;
+  S.held = null;
+  const q = S.heldQ; S.heldQ = [];
+  applyMsg({ ...h.m, seconds_left: Math.max(1, (h.end - Date.now()) / 1000) });
+  for (const m of q) applyMsg(m);
 }
 function applyMsg(m) {
   switch (m.type) {
     case "joined":
-      S.maxG = m.max_guesses; S.games = m.games; S.joined = m;
-      $("info").innerHTML = `<b>${esc(S.name)}</b>`;
+      S.maxG = m.max_guesses; S.games = m.games; S.joined = m; S.pid = m.player_id || ""; S.match = {};
       $("facts").innerHTML = [[m.opponent === "bot" ? "Bot" : "Friend", "opponent"], [m.games, "games"],
         [m.max_guesses, "guesses"], [mmss(Math.round(m.clock_seconds)), "clock"]]
         .map(([v, l]) => `<div><b>${esc(v)}</b><span>${l}</span></div>`).join("");
-      $("lobbyinfo").textContent = m.opponent !== "friend" ? "" : /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
-        ? "Your friend needs your computer's network address (not localhost), the same port, and /duel."
-        : `Your friend can join at ${location.host}/duel.`;
+      { const fr = m.opponent === "friend";
+        $("lobbyeye").textContent = fr ? "PLAY A FRIEND" : "YOU VS BOT";
+        $("lobbyh1").innerHTML = fr ? '<span class="pulse"></span>Waiting for your friend' : "Getting your game ready";
+        $("lobbysub").textContent = fr ? "The game starts as soon as they join." : "The bot is joining.";
+        $("sharebox").classList.toggle("hidden", !fr);
+        $("shareurl").textContent = `${location.host}/duel`;
+        $("lobbyinfo").textContent = !fr ? "" : /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+          ? "On this computer, your friend can open a second tab. On another computer they need this computer's network address instead of localhost, with the same port." : "Anyone on your network can open this address."; }
       show("lobby"); return;
     case "choose_secret":
+      if (S.phase === "over" && S.last && !S.finished) {   // between games: wait for the player
+        S.held = { m, end: Date.now() + m.seconds_left * 1000 }; S.heldQ = [];
+        drawOver(); return;
+      }
       S.game = m.game; S.secretEnd = Date.now() + m.seconds_left * 1000;
       S.turns = []; S.used = {}; S.cands = {}; S.buf = ""; S.over = false; S.mySecret = ""; S.hist = [];
-      S.clocks = {}; S.clockAt = 0; S.toMove = null;
-      $("secret").value = ""; $("secret").disabled = false; $("secretbtn").disabled = false;
-      $("secreterr").textContent = ""; $("secretok").textContent = ""; $("expo").innerHTML = "";
-      $("how").open = m.game === 1;
+      S.clocks = {}; S.clockAt = 0; S.toMove = null; S.last = null;
+      $("secret").value = ""; $("secret").disabled = false; $("secretbtn").disabled = false; $("pickbtn").disabled = false;
+      $("secreterr").textContent = ""; $("secretok").textContent = "";
+      S.howOpen = m.game === 1;
+      drawChoose();
       show("choose"); return;
     case "secret_set":
       if (S.phase === "play") {  // our swap went through
-        S.mySecret = m.word; S.pw.swap = true; S.panel = null;
-        $("msg").textContent = `Swapped: your word is now ${UP(m.word)}.`; break;
+        S.swapFrom = S.mySecret; S.mySecret = m.word; S.pw.swap = true; S.pwTurn.swap = S.turns.length; S.panel = null; S.swapSel = "";
+        say(`Swapped: your word is now ${UP(m.word)}.`, true); break;
       }
       S.mySecret = m.word; $("secreterr").textContent = "";
       $("secretok").textContent = `Locked in: ${UP(m.word)}. Waiting for the other player...`;
-      $("secret").disabled = true; $("secretbtn").disabled = true; break;
+      $("secret").value = m.word; $("secret").disabled = true; $("secretbtn").disabled = true; $("pickbtn").disabled = true;
+      drawExposure(); break;
     case "start":
       S.opp = m.players.find(p => p !== S.name) || "";
-      S.used = { [S.name]: 0, [S.opp]: 0 }; S.turns = []; S.over = false; S.buf = ""; S.pending = false; $("msg").textContent = "";
+      S.used = { [S.name]: 0, [S.opp]: 0 }; S.turns = []; S.over = false; S.buf = ""; S.pending = false; say("");
       S.hist = [{ by: null, word: "", you: N_ALL, them: N_ALL }]; S.mine = ANSWERS.slice(); S.cands = {};
       S.clocks = {}; S.clockAt = 0; S.toMove = null;
-      S.pw = {}; S.armed = false; S.shownMine = []; S.oppProbes = []; S.panel = null;
+      S.pw = {}; S.pwTurn = {}; S.armed = false; S.shownMine = []; S.oppProbes = []; S.panel = null; S.probeSel = ""; S.swapSel = "";
       $("guess").value = "";
       show("play"); return;
     case "turn":
@@ -400,64 +773,46 @@ function applyMsg(m) {
       S.turns.push({ kind: "guess", by: m.by, word: m.word, p: m.patterns, smoked: m.smoked });
       S.used[m.by] = (S.used[m.by] || 0) + 1; S.cands = m.public_candidates;
       recordGuess(S.hist, m, S.name, S.opp);
+      S.hist[S.hist.length - 1].smoked = !!m.smoked;
       if (!(m.smoked && m.by === S.name)) {  // they saw this pattern on your word
         S.mine = narrow(S.mine, m.word, m.patterns[S.name]);
         S.shownMine.push([m.word, m.patterns[S.name]]);
       }
-      if (m.by === S.name) { S.buf = ""; S.pending = false; S.armed = false; $("msg").textContent = ""; }
+      if (m.by === S.name) { S.buf = ""; S.pending = false; S.armed = false; say(""); }
       break;
     }
     case "smoke_set":
-      S.pw.smoke = true; S.armed = true; S.pending = false; break;
+      S.pw.smoke = true; S.pwTurn.smoke = S.turns.length + 1; S.armed = true; S.pending = false; break;
     case "probed":
       if (m.by === S.name) break;  // our own: probe_result follows
       S.oppProbes.push(m.letter);
       S.turns.push({ kind: "probe", by: m.by, letter: m.letter, present: S.mySecret.includes(m.letter) });
       break;
     case "probe_result":
-      S.pw.probe = true; S.pending = false; S.panel = null;
+      S.pw.probe = true; S.pwTurn.probe = S.turns.length + 1; S.pending = false; S.panel = null; S.probeSel = "";
       S.turns.push({ kind: "probe", by: S.name, letter: m.letter, present: m.present });
       break;
     case "swapped":
       if (m.by !== S.name) S.turns.push({ kind: "swap", by: m.by });
-      else { S.pending = false; S.turns.push({ kind: "swap", by: S.name }); }
+      else { S.pending = false; S.pwTurn.swap = S.turns.length + 1; S.turns.push({ kind: "swap", by: S.name }); }
       break;
     case "invalid":
       S.pending = false;
       if (S.phase === "choose") { $("secreterr").textContent = m.reason; $("secretbtn").disabled = false; }
-      else if (S.lastAct === "power") $("msg").textContent = m.reason;
-      else $("msg").textContent = `"${UP(S.buf)}": ${m.reason}`;
+      else if (S.lastAct === "power") say(m.reason);
+      else say(`"${UP(S.buf)}": ${m.reason}`);
       break;
-    case "game_over": {
-      S.over = true; S.toMove = null;
-      const r = resultParts(m.outcome);
-      $("info").innerHTML = `${gameOf()} · <b>${r.head}</b> · ${esc(r.why)}`;
-      $("right").textContent = m.game < S.games ? "Next game starting…" : "";
-      $("overbody").classList.remove("hidden"); $("matchbox").classList.add("hidden");
-      const names = [S.name, S.opp].filter(n => n in m.score);
-      $("oversecrets").innerHTML = `Their word: <b>${esc(UP(m.secrets[S.opp] || ""))}</b> · Your word: <b>${esc(UP(m.secrets[S.name] || ""))}</b>`;
-      $("scores").innerHTML = `<tr><th></th>${names.map(n => `<th>${n === S.name ? "You" : esc(n)}</th>`).join("")}</tr>` +
-        ["win", "speed", "clock", "cover"].map(k => `<tr><td>${k}</td>${names.map(n => `<td>${m.score[n][k]}</td>`).join("")}</tr>`).join("") +
-        `<tr class="total"><td>total</td>${names.map(n => `<td>${m.score[n].total}</td>`).join("")}</tr>`;
-      drawChart();
+    case "game_over":
+      S.over = true; S.toMove = null; S.last = m; S.panel = null;
+      for (const n of Object.keys(m.score)) S.match[n] = (S.match[n] || 0) + m.score[n].total;
       show("over"); return;
-    }
-    case "results": {
-      S.finished = true;
-      const e = Object.entries(m.match), top = Math.max(...e.map(x => x[1]));
-      const winners = e.filter(x => x[1] === top).map(x => x[0]);
-      $("right").textContent = "";
-      $("matchbox").classList.remove("hidden");
-      $("matchbox").innerHTML = `<p class="cap">Match total</p><table>` +
-        e.map(([n, v]) => `<tr><td>${n === S.name ? "You" : esc(n)}</td><td><b>${v}</b></td></tr>`).join("") + `</table><p style="margin:10px 0 0"><b>` +
-        (winners.length > 1 ? "The match is a draw." : winners[0] === S.name ? "You win the match!" : `${esc(winners[0])} wins the match.`) + `</b></p>`;
-      show("over"); $("right").textContent = ""; return;
-    }
+    case "results":
+      S.finished = true; S.results = m.match; S.held = null; S.heldQ = [];
+      show("over"); return;
     case "left":
-      S.finished = true;
-      $("info").innerHTML = `<b>Game over</b> · ${esc(m.name)} left: you win by forfeit`;
-      $("overbody").classList.add("hidden"); $("right").innerHTML = "";
-      show("over"); return;
+      S.finished = true; S.left = m.name; S.held = null;
+      if (S.phase !== "play" || !S.last) show("over"); else drawInfo();
+      return;
     case "error":
       if (m.reason === "name taken") { ws.onclose = null; ws = null; $("joinerr").textContent = "that name is taken"; show("join"); }
       else fail(m.reason === "duel full" ? "The duel is full." : m.reason);
@@ -466,160 +821,441 @@ function applyMsg(m) {
   render();
 }
 
-function tile(ch, cls) { return `<div class="tile ${cls}">${esc(ch)}</div>`; }
+function placeNote() {
+  const n = $("demonote"), rail = S.phase === "play" && !matchMedia("(max-width: 760px)").matches, host = rail ? $("rail") : document.querySelector("main");
+  if (n.parentNode !== host || (!rail && n !== host.firstElementChild)) host.prepend(n);
+  n.classList.toggle("inrail", rail);
+}
+matchMedia("(max-width: 760px)").addEventListener("change", placeNote);
+function say(t, ok) { const el = $("msg"); el.textContent = t; el.classList.toggle("ok", !!ok); el.classList.toggle("err", !ok); }
 function myTurn() { return S.phase === "play" && !S.over && S.toMove === S.name; }
+const tileH = (ch, cls) => `<div class="tile ${cls}">${esc(ch)}</div>`;
 const strip = pat => `<span class="strip">${colors(pat).map(c => `<i class="s${c}"></i>`).join("")}</span>`;
+const lastCount = k => S.hist.length ? S.hist[S.hist.length - 1][k] : N_ALL;
+const setHTML = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
 
-function drawGuesses() {
-  $("guesses").innerHTML = S.turns.map(t => {
-    const mine = t.by === S.name, who = mine ? "You" : esc(t.by);
-    if (t.kind === "probe")
-      return `<div class="grow event ${mine ? "mine" : "theirs"}">${who} probed <b>${esc(UP(t.letter))}</b>: ` +
-        `${t.present ? "in" : "not in"} ${mine ? "their" : "your"} word</div>`;
-    if (t.kind === "swap")
-      return `<div class="grow event ${mine ? "mine" : "theirs"}">${who} swapped ${mine ? "your" : "their"} word ` +
-        `(everything seen so far still fits)</div>`;
-    const theirs = t.p[S.opp] === null  // they smoked: their word's colors are hidden
-      ? [...t.word].map(ch => tile(ch, "hid")).join("")
-      : colors(t.p[S.opp]).map((c, i) => tile(t.word[i], "s" + c)).join("");
-    const tag = t.smoked ? `<span class="tag">${mine ? "smoked: hidden from them" : "smoked"}</span>` : "";
-    const bad = t.bad !== undefined ? `<span class="tag bad">should be</span>${strip(t.bad)}` : "";
-    return `<div class="grow ${mine ? "mine" : "theirs"}${t.bad !== undefined ? " bad" : ""}" title="${mine ? "your guess" : "their guess"}"><div class="tiles">` +
-      theirs + `</div>` + strip(t.p[S.name]) + tag + bad + `</div>`;
-  }).join("");
-}
-
-function drawPowers() {
-  const can = myTurn() && !S.pending;
-  for (const k of ["smoke", "probe", "swap"]) {
-    const b = $("pw-" + k);
-    b.disabled = !can || !!S.pw[k];
-    b.classList.toggle("used", !!S.pw[k] && !(k === "smoke" && S.armed));
-    b.classList.toggle("armed", k === "smoke" && S.armed);
-    b.textContent = k === "smoke" && S.armed ? "Smoke: on" : k[0].toUpperCase() + k.slice(1);
+// ---------- clocks ----------
+function clockState(n) {
+  const total = S.joined ? S.joined.clock_seconds : 120;
+  let s = S.clocks[n] ?? total;
+  const live = S.phase === "play" && !S.over && S.toMove === n;
+  let charged = false;
+  if (live) {
+    if (n === S.opp && isBot()) { s = Math.max(0, s - BOT_COST); charged = true; }  // a bot is charged a flat 15 s a move
+    else s -= (Date.now() - S.clockAt) / 1000;
   }
-  const el = $("pwpanel");
-  el.classList.toggle("hidden", !(can && S.panel));
-  if (!(can && S.panel)) return;
-  if (S.panel === "probe") {
-    if (!$("probeletter"))
-      el.innerHTML = `Is this letter in their word? <input id="probeletter" maxlength="1" autocomplete="off"> ` +
-        `<button type="button" id="probego">Ask</button> <button type="button" data-close>cancel</button>`;
-  } else {
-    const opts = swapOptions(S.mySecret, S.shownMine, S.oppProbes);
-    el.innerHTML = opts.length === 0
-      ? `No other answer fits everything they've seen. <button type="button" data-close>ok</button>`
-      : `Trade <b>${esc(UP(S.mySecret))}</b> for one of ${opts.length} that fit what they've seen: ` +
-        `<button type="button" data-close>cancel</button><div class="opts">` +
-        opts.map(w => `<button type="button" data-swap="${w}">${w}</button>`).join("") + `</div>`;
-  }
+  return { s: Math.max(0, s), live, charged, total };
 }
-
-function power(kind, extra) {
-  if (!myTurn() || S.pending) return;
-  S.lastAct = "power"; $("msg").textContent = "";
-  if (kind !== "smoke") S.pending = true;
-  ws.send(JSON.stringify({ type: kind, ...extra }));
+function clockHTML(n, mine) {
+  const c = clockState(n), nseg = Math.max(1, Math.ceil(c.total / 15));
+  const low = c.live && !c.charged && c.s < 20;
+  const col = low ? "#FF6B81" : c.live ? "#6CC573" : "#7C7E88";
+  const segs = Array.from({ length: nseg }, (_, i) =>
+    `<div><i style="width:${Math.round(Math.max(0, Math.min(15, c.s - i * 15)) / 15 * 100)}%;background:${col}"></i></div>`).join("");
+  const time = low ? `0:${(Math.floor(c.s * 10) / 10).toFixed(1).padStart(4, "0")}` : mmss(Math.ceil(c.s));
+  const pts = Math.floor(c.s / 15);
+  const tag = c.charged ? "−15 s" : c.live ? (low ? "hurry" : "running") : S.toMove ? (mine ? "paused" : "waiting") : "";
+  const lab = mine ? "YOUR CLOCK" : `${UP(oppDn())}'S CLOCK`, labS = mine ? "YOU" : UP(oppDn());
+  const lcol = low ? "#FF6B81" : c.live ? "#6CC573" : "#A4A6AF";
+  return `<div class="r1"><span class="lab" style="color:${lcol}"><span class="long">${esc(lab)}</span><span class="short">${esc(labS)}</span></span>` +
+    `<span class="tag">${tag}</span><span class="tm" style="color:${low ? "#FF9AAA" : c.live ? "var(--text)" : "#A4A6AF"}">${time}</span></div>` +
+    `<div class="segs" style="--n:${nseg}">${segs}</div>` +
+    `<div class="pts">${pts} pt${pts === 1 ? "" : "s"} banked${low ? " · out of time loses" : ""}</div>`;
 }
-
-function meter(n, numId, barId) {
-  $(numId).innerHTML = `${fmt(n)} <small>answers left</small>`;
-  $(barId).style.width = n === undefined ? "100%" : Math.max(2, 100 * Math.log(Math.max(n, 1)) / Math.log(N_ALL)) + "%";
-}
-
-function drawPreview() {
-  const el = $("preview");
-  if (!myTurn() || S.buf.length < 5 || !S.mySecret) { el.innerHTML = ""; return; }
-  const p = feedback(S.buf, S.mySecret), n = narrow(S.mine, S.buf, p).length;
-  el.innerHTML = S.armed
-    ? `<span>on your word:</span>${strip(p)}<span>→ smoked, they won't see it</span>`
-    : `<span>on your word:</span>${strip(p)}<span>→ <b style="color:var(--text)">${n}</b> left</span>`;
-}
-
 function drawClocks() {
   if (S.phase !== "play") return;
-  const el = Date.now() - S.clockAt;
-  $("right").innerHTML = [S.name, S.opp].map(n => {
-    let s = S.clocks[n] ?? 0;
-    if (!S.over && S.toMove === n) s -= el / 1000;
-    s = Math.max(0, Math.ceil(s));
-    return `<span class="pill ${S.toMove === n && !S.over ? "turn" : ""}">${n === S.name ? (S.toMove === n && !S.over ? "YOUR TURN" : "YOU") : esc(UP(n))}<b>${mmss(s)}</b></span>`;
-  }).join("");
+  for (const [id, n, mine] of [["clk-them", S.opp, false], ["clk-you", S.name, true]]) {
+    const el = $(id);
+    el.classList.toggle("idle", !clockState(n).live && !!S.toMove);
+    setHTML(el, clockHTML(n, mine));
+  }
+  setHTML($("right"), S.over ? "" : S.toMove === S.name ? `<span class="chip turn">YOUR TURN</span>` : S.toMove ? `<span class="chip wait">THEIR TURN</span>` : "");
 }
 
-function drawChart() {
-  const H = S.hist, h = n => Math.max(0, 100 * Math.log(Math.max(n, 1)) / Math.log(N_ALL));
-  $("legend").innerHTML = `<i style="background:var(--them)"></i>their word<i style="background:var(--you)"></i>your word`;
-  $("chart").innerHTML = H.map((e, i) =>
-    `<div class="grp"><div class="bars"><div class="t" title="their word: ${fmt(e.them)}"><span>${fmt(e.them)}</span><i style="height:${h(e.them) * 0.8}%"></i></div>` +
-    `<div class="y" title="your word: ${fmt(e.you)}"><span>${fmt(e.you)}</span><i style="height:${h(e.you) * 0.8}%"></i></div></div>` +
-    (i === 0 ? `<b>START</b>` : `<b>${UP(e.word)}</b>${e.by === S.name ? "You" : esc(e.by)}`) + `</div>`).join("");
-  const km = keyMoment(H, S.name, S.opp);
-  $("moment").classList.toggle("hidden", !km);
-  $("moment").innerHTML = `<p class="cap" style="color:var(--err)">Key moment</p>${esc(km)}`;
+// ---------- the board ----------
+function rowsInfo() {
+  let g = 0;
+  return S.turns.map((t, i) => {
+    const o = { t, n: i + 1 };
+    if (t.kind === "guess") { o.pre = S.hist[g]; o.post = S.hist[g + 1]; g++; }
+    return o;
+  });
+}
+const chipH = (by, sm) => by === S.name ? `<span class="chip you${sm ? " sm" : ""}">YOU</span>` : `<span class="chip opp${sm ? " sm" : ""}" title="${esc(dn(by))}">${esc(UP(dn(by)))}</span>`;
+function eventText(t) {
+  const mine = t.by === S.name, who = mine ? "You" : esc(dn(t.by));
+  if (t.kind === "probe") return `<b>${who}</b> probed <b>${esc(UP(t.letter))}</b>: ${t.present ? "in" : "not in"} ${mine ? "their" : "your"} word`;
+  return `<b>${who}</b> swapped ${mine ? "your" : "their"} word (everything seen so far still fits)`;
+}
+function rowHTML(o) {
+  const t = o.t, mine = t.by === S.name, who = `<div class="who"><span class="n">Turn ${o.n}</span>${chipH(t.by)}</div>`;
+  if (t.kind !== "guess") return `<div class="g3 brow">${who}<div class="ev"><span class="evk" style="color:${t.kind === "probe" ? "var(--them)" : "var(--you)"}">${t.kind.toUpperCase()}</span>${eventText(t)}</div></div>`;
+  const hid = t.p[S.opp] === null;  // they smoked: the colors on their word are hidden
+  const theirs = hid ? [...t.word].map(ch => tileH(ch, "hid")).join("") : colors(t.p[S.opp]).map((c, i) => tileH(t.word[i], "s" + c)).join("");
+  const bad = t.bad !== undefined, cs = colors(t.p[S.name]), rs = bad ? colors(t.bad) : [];
+  const yours = bad ? `<div class="srv"><div class="lb e">Server sent</div><div class="tiles">${cs.map((c, i) => tileH(t.word[i], "s" + c + (c !== rs[i] ? " xbad" : ""))).join("")}</div>` +
+      `<div class="lb">Rules say</div><div class="tiles">${rs.map((c, i) => tileH(t.word[i], "s" + c + (c !== cs[i] ? " xbad" : ""))).join("")}</div></div>`
+    : cs.map((c, i) => tileH(t.word[i], "s" + c + (t.smoked && mine ? " smk" : ""))).join("");
+  const a1 = o.pre.them, b1 = o.post.them, a2 = o.pre.you, b2 = o.post.you;
+  const tn = hid ? `<b>${fmt(a1)} → ${fmt(b1)}</b> <span class="long">smoked by ${esc(dn(t.by))}</span>`
+    : `<b>${fmt(a1)} → ${fmt(b1)}</b> <span class="long">${a1 === b1 ? "nothing new" : "you gained"}</span>`;
+  const yn = t.smoked && mine ? `<b>${fmt(a2)} → ${fmt(b2)}</b> <span class="long">smoked, hidden from ${esc(dn(S.opp))}</span>`
+    : `<b>${fmt(a2)} → ${fmt(b2)}</b> <span class="long">${a2 === b2 ? "nothing given away" : mine ? "you paid" : esc(dn(t.by)) + " gained"}</span>`;
+  const msg = bad ? `<div class="chkmsg">${ICON.warn.replace("#F08A3C", "#FF6B81")}<span>${checkText(t)}</span></div>` : "";
+  return `<div class="g3 brow${bad ? " bad" : ""}" title="${mine ? "your guess" : "their guess"}">${who}` +
+    `<div><div class="tiles">${theirs}</div><div class="note t">${tn}</div></div>` +
+    `<div>${bad ? yours : `<div class="tiles">${yours}</div>`}<div class="note y">${yn}</div></div>${msg}</div>`;
+}
+const ORD = ["first", "second", "third", "fourth", "fifth"], CNAME = ["gray", "yellow", "green"];
+// Why the page's check failed on the first letter whose color differs from the rules.
+function checkText(t) {
+  const cs = colors(t.p[S.name]), rs = colors(t.bad), i = cs.findIndex((c, j) => c !== rs[j]), L = t.word[i];
+  const inW = [...t.word.slice(0, i + 1)].filter(x => x === L).length, inS = [...S.mySecret].filter(x => x === L).length;
+  const has = inS === 0 ? `has no ${UP(L)}` : `has ${inS === 1 ? "one" : inS === 2 ? "two" : inS} ${UP(L)}${inS === 1 ? "" : "s"}`;
+  return `<b>Check failed on letter ${i + 1}.</b> ${esc(UP(S.mySecret))} ${has}, so ${esc(UP(t.word))}'s ${inW > 1 ? ORD[inW - 1] + " " : ""}${UP(L)} ` +
+    `should be ${CNAME[rs[i]]}, not ${CNAME[cs[i]]}. ${esc(oppDn())} got the server's colors too, so its picture of your word is wrong from here on.`;
+}
+function theirCands() { return theirCandidates(S.turns, S.opp, S.turns.filter(t => t.kind === "probe" && t.by === S.name).map(t => [t.letter, t.present])); }
+function draftHTML() {
+  if (!myTurn() || !S.buf) return "";
+  const w = S.buf, full = w.length === 5, slots = Array.from({ length: 5 }, (_, i) => w[i]);
+  const th = slots.map(ch => ch ? tileH(ch, "dt") : tileH("", "emp")).join("");
+  let yh, tn = "", yn = "";
+  if (full && S.mySecret) {
+    const p = feedback(w, S.mySecret), cs = colors(p), a = S.mine.length, b = narrow(S.mine, w, p).length;
+    yh = slots.map((ch, i) => tileH(ch, "s" + cs[i] + (S.armed ? " smk" : ""))).join("");
+    const c = theirCands(), k = Math.max(1, Math.round(expectedLeft(c, w)));
+    tn = `<b>${fmt(c.length)} → about ${fmt(k)}</b> <span class="long">on average · preview</span>`;
+    yn = S.armed ? `<b>${fmt(a)} → ${fmt(a)}</b> <span class="long">hidden, you smoked</span>`
+      : a === b ? `<b>${fmt(a)} → ${fmt(a)}</b> <span class="long">gives away nothing new</span>` : `<b>${fmt(a)} → ${fmt(b)}</b> <span class="long">you'd pay</span>`;
+  } else yh = slots.map(ch => ch ? tileH(ch, "dy") : tileH("", "emp")).join("");
+  return `<div class="g3 brow draft"><div class="who"><span class="n">Turn ${S.turns.length + 1}</span><span class="chip you">YOU</span></div>` +
+    `<div><div class="tiles">${th}</div><div class="note t">${tn}</div></div><div><div class="tiles">${yh}</div><div class="note y">${yn}</div></div></div>`;
+}
+function drawPanels() {
+  for (const [k, bar] of [["them", "bthem"], ["you", "byou"]]) {
+    const n = lastCount(k), prev = S.hist.length > 1 ? S.hist[S.hist.length - 2][k] : n;
+    $("n" + k).textContent = fmt(n);
+    $("u" + k).innerHTML = `<span class="long">answer${n === 1 ? "" : "s"} </span>left`;
+    $("f" + k).textContent = prev > n ? `▼ from ${fmt(prev)}` : "";
+    $(bar).style.width = n <= 1 ? "8px" : Math.max(2, 100 * Math.log(n) / Math.log(N_ALL)) + "%";
+  }
+  document.querySelector(".wp.you .wl").textContent = S.mySecret ? `YOUR WORD · ${UP(S.mySecret)}` : "YOUR WORD";
+  if (AUTO) demoPanels();
+  const one = lastCount("you") === 1 && !S.over, w = $("warn");
+  w.classList.toggle("hidden", !one); $("hyou").classList.toggle("hidden", one);
+  if (one) {
+    const o = esc(oppDn()), its = isBot() ? "its" : "their", n = S.pw.swap ? -1 : swapOptions(S.mySecret, S.shownMine, S.oppProbes).length;
+    const sw = n < 0 ? "Swap is already used." : n === 0 ? "No other answer fits, so Swap can't save it." : `Swap can still help: ${n} other answer${n === 1 ? "" : "s"} fit${n === 1 ? "s" : ""}.`;
+    setHTML(w, `${ICON.warn}<span><span class="long"><b>${o} can win on ${its} next guess.</b> ${sw}${n === 0 ? " Find theirs first." : ""}</span>` +
+      `<span class="short"><b>${o} can win next turn.</b> ${n < 0 ? "Swap is used." : n === 0 ? "Swap can't help: nothing else fits." : "Swap can still help."}</span></span>`);
+  }
 }
 
-function render() {
-  if (S.phase !== "play") return;
-  $("info").innerHTML = `${gameOf()} · You vs <b>${esc(S.opp)}</b> · turn ${Math.min(S.turns.length + 1, S.maxG * 2)}`;
-  drawGuesses();
-  meter(S.cands[S.opp], "nthem", "bthem");
-  meter(S.cands[S.name], "nyou", "byou");
-  $("guess").value = S.buf; $("guess").disabled = !myTurn(); $("guessbtn").disabled = !myTurn();
-  drawPreview(); drawClocks(); drawKeyboard(); drawPowers();
-}
-
-function drawKeyboard() {
+// ---------- the rail ----------
+function theirKnown() {   // best color seen per letter on their word (smoked guesses show nothing)
   const best = {};
   for (const t of S.turns) {
     if (t.kind !== "guess" || t.p[S.opp] === null) continue;
     colors(t.p[S.opp]).forEach((c, i) => { if (!(c <= best[t.word[i]])) best[t.word[i]] = c; });
   }
-  const kb = $("kb"); kb.innerHTML = "";
-  ["qwertyuiop", "asdfghjkl", "+zxcvbnm-"].forEach(line => {
-    const row = document.createElement("div");
-    for (const k of line) {
-      const b = document.createElement("button");
-      b.disabled = !myTurn();
-      if (k === "+") { b.textContent = "enter"; b.className = "wide"; b.onclick = () => key("Enter"); }
-      else if (k === "-") { b.textContent = "⌫"; b.className = "wide"; b.onclick = () => key("Backspace"); }
-      else { b.textContent = k; if (k in best) b.classList.add("s" + best[k]); b.onclick = () => key(k); }
-      row.appendChild(b);
-    }
-    kb.appendChild(row);
-  });
+  return best;
+}
+function myHits() {   // letters of your word that they have seen colored
+  const hit = new Set();
+  for (const [g, p] of S.shownMine) colors(p).forEach((c, i) => { if (c > 0) hit.add(g[i]); });
+  return hit;
+}
+function drawKeyboard() {
+  const best = theirKnown(), hit = myHits(), dis = !myTurn() ? " disabled" : "";
+  setHTML($("kb"), ["qwertyuiop", "asdfghjkl", "+zxcvbnm-"].map(line => `<div class="kr">` + [...line].map(k =>
+    k === "+" ? `<button type="button" class="wide" data-k="Enter"${dis}>ENTER</button>`
+    : k === "-" ? `<button type="button" class="wide" data-k="Backspace" aria-label="Delete"${dis}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 5h11v14H9l-6-7z"></path><path d="m12 9 5 6M17 9l-5 6"></path></svg></button>`
+    : `<button type="button" data-k="${k}" class="${k in best ? "s" + best[k] : ""}${hit.has(k) ? " hit" : ""}"${dis} aria-label="${k}${k in best ? [", not in their word", ", in their word", ", right spot"][best[k]] : ""}${hit.has(k) ? ", hits your word" : ""}">${k}</button>`).join("") + `</div>`).join(""));
+}
+function powerBtn(k, name, desc, chip, cls, dis, num) {
+  const b = $("pw-" + k);
+  b.disabled = dis; b.className = "pw " + cls + (b.classList.contains("hint") ? " hint" : "");
+  setHTML(b, `${ICON[k]}<span class="pwt"><b>${name}</b><span class="pwd">${desc}</span></span><span class="pwchip${num ? " num" : ""}">${chip}</span>`);
+}
+function drawPowers() {
+  const can = myTurn() && !S.pending, o = esc(oppDn());
+  const used = k => S.pwTurn[k] ? `USED · TURN ${S.pwTurn[k]}` : "USED";
+  powerBtn("smoke", "Smoke", S.armed ? "Armed for your next guess" : "Hide your next guess's colors on your word",
+    S.armed ? "ARMED" : S.pw.smoke ? used("smoke") : "FREE", S.armed ? "armed" : S.pw.smoke ? "used" : "free", !can || !!S.pw.smoke);
+  powerBtn("probe", "Probe", S.pw.probe ? "Asked. The answer is below." : "Ask if a letter is in their word. Only you see the answer.",
+    S.pw.probe ? used("probe") : "TURN", S.pw.probe ? "used" : "", !can || !!S.pw.probe);
+  const nfit = S.pw.swap || !S.mySecret ? 0 : swapOptions(S.mySecret, S.shownMine, S.oppProbes).length;
+  powerBtn("swap", "Swap", S.pw.swap ? "Your word was swapped." : nfit ? "Trade your word for another that fits what they've seen" : `No other answer fits what ${o} has seen`,
+    S.pw.swap ? used("swap") : `${nfit} FIT`, S.pw.swap ? "used" : nfit ? "" : "zero", !can || !!S.pw.swap || !nfit, !S.pw.swap);
+  const sn = $("smokenote");
+  sn.classList.toggle("hidden", !S.armed);
+  setHTML(sn, `Your next guess's colors on <span class="c-you">your word</span> stay hidden from ${o}. ${o} sees that you smoked.`);
+  const pr = S.turns.filter(t => t.kind === "probe" && t.by === S.name).pop(), pe = $("proberes");
+  pe.classList.toggle("hidden", !pr);
+  if (pr) setHTML(pe, `<span class="tile">${esc(UP(pr.letter))}</span><span><b>${pr.present ? "Yes" : "No"}, ${esc(UP(pr.letter))} is ${pr.present ? "" : "not "}in their word.</b>` +
+    `<span class="t">Only you see this. ${o} sees you asked ${esc(UP(pr.letter))}.</span></span>`);
+  // the panel for Probe / Swap opens here, in the rail
+  const el = $("pwpanel"), isOpen = can && S.panel;
+  el.classList.toggle("hidden", !isOpen);
+  if (!isOpen) return;
+  let h;
+  if (S.panel === "probe") {
+    const known = theirKnown(), asked = S.turns.filter(t => t.kind === "probe" && t.by === S.name).map(t => t.letter);
+    const letters = [..."abcdefghijklmnopqrstuvwxyz"].filter(l => !(l in known) && !asked.includes(l));
+    h = `<div class="pp them"><b>Is this letter in <span class="c-them">their word</span>?</b>` +
+      `<div class="lgrid">${letters.map(l => `<button type="button" data-letter="${l}" aria-pressed="${S.probeSel === l}">${UP(l)}</button>`).join("")}</div>` +
+      `<div class="s12">Letters already ruled out are hidden.</div><input type="hidden" id="probeletter" value="${S.probeSel}">` +
+      `<div class="prow"><button type="button" id="probego" class="pgo teal">Ask about ${S.probeSel ? UP(S.probeSel) : "a letter"}</button><button type="button" class="ghost" data-close>Cancel</button></div></div>`;
+  } else {
+    const opts = swapOptions(S.mySecret, S.shownMine, S.oppProbes);
+    h = `<div class="pp you"><b>Swap <span class="c-you">your word</span></b>` +
+      `<div class="s13">These answers match every color ${o} has seen. Nothing it learned becomes false.</div>` +
+      `<div class="slist" role="radiogroup" aria-label="Answers that fit"><label class="sopt cur"><input type="radio" disabled><span class="w">${UP(S.mySecret)}</span><span class="n">current</span></label>` +
+      opts.map(w => `<label class="sopt${S.swapSel === w ? " sel" : ""}" data-swap="${w}"><input type="radio" name="swap" value="${w}"${S.swapSel === w ? " checked" : ""}><span class="w">${UP(w)}</span><span class="n">fits</span></label>`).join("") +
+      `</div><div class="prow"><button type="button" id="swapgo" class="pgo orange"${S.swapSel ? "" : " disabled"}>Swap to ${S.swapSel ? UP(S.swapSel) : "…"}</button><button type="button" class="ghost" data-close>Cancel</button></div></div>`;
+  }
+  setHTML(el, h);
+}
+function drawLog() {
+  const out = [];
+  for (const o of rowsInfo().reverse().slice(0, 4)) {
+    const t = o.t, mine = t.by === S.name, who = mine ? "You" : esc(dn(t.by)), W = t.kind === "guess" ? esc(UP(t.word)) : "";
+    let s;
+    if (t.kind === "probe") s = mine ? `You probed ${esc(UP(t.letter))}: ${t.present ? "in" : "not in"} their word.` : `${who} probed ${esc(UP(t.letter))}. It is ${t.present ? "" : "not "}in your word.`;
+    else if (t.kind === "swap") s = mine ? "You swapped your word." : `${who} swapped its word.`;
+    else if (t.smoked) s = mine ? `You smoked ${W}. ${esc(dn(S.opp))} can't see its colors on your word.` : `${who} smoked ${W}. Its colors on their word are hidden.`;
+    else s = mine ? `You guessed ${W}. Their word ${fmt(o.pre.them)} → ${fmt(o.post.them)}.` : `${who} guessed ${W}. Your word ${fmt(o.pre.you)} → ${fmt(o.post.you)}.`;
+    out.push(`<div><b>Turn ${o.n}</b> · ${s}</div>`);
+  }
+  setHTML($("log"), out.join(""));
 }
 
+function render() {
+  if (S.phase !== "play") return;
+  drawPanels(); setHTML($("guesses"), rowsInfo().map(rowHTML).join("") + draftHTML());
+  $("used").textContent = `You: ${S.used[S.name] || 0} of ${S.maxG} guesses used · ${dn(S.opp)}: ${S.used[S.opp] || 0} of ${S.maxG}`;
+  $("guess").value = S.buf; $("guess").disabled = !myTurn(); $("guessbtn").disabled = !myTurn();
+  $("guessbtn").textContent = S.buf.length === 5 ? `Guess ${UP(S.buf)}` : "Guess";
+  drawClocks(); drawKeyboard(); drawPowers(); drawLog();
+}
+
+function power(kind, extra) {
+  if (!myTurn() || S.pending) return;
+  S.lastAct = "power"; say("");
+  if (kind !== "smoke") S.pending = true;
+  ws.send(JSON.stringify({ type: kind, ...extra }));
+}
 function key(k) {
   if (!myTurn()) return;
   if (k === "Enter") {
     if (S.pending) return;   // a guess is already on its way
-    if (S.buf.length < 5) { $("msg").textContent = "need 5 letters"; return; }
+    if (S.buf.length < 5) { say("need 5 letters"); return; }
     S.pending = true; S.lastAct = "guess";
     ws.send(JSON.stringify({ type: "guess", word: S.buf }));
-  } else if (k === "Backspace") { S.buf = S.buf.slice(0, -1); $("msg").textContent = ""; }
-  else if (k === "Escape") { S.buf = ""; $("msg").textContent = ""; }
-  else if (/^[a-z]$/i.test(k) && S.buf.length < 5) { S.buf += k.toLowerCase(); $("msg").textContent = ""; }
+  } else if (k === "Backspace") { S.buf = S.buf.slice(0, -1); say(""); }
+  else if (k === "Escape") { if (S.panel) S.panel = null; else S.buf = ""; say(""); }
+  else if (/^[a-z]$/i.test(k) && S.buf.length < 5) { S.buf += k.toLowerCase(); say(""); }
   render();
 }
 
-function drawExposure() {
-  const w = $("secret").value.trim().toLowerCase(), el = $("expo");
-  if (w.length < 5) { el.innerHTML = ""; return; }
-  if (!ANSWER_SET.has(w)) { el.innerHTML = `<span class="muted">not an answer</span>`; return; }
-  el.innerHTML = EXPOSE_OPENERS.map(g => { const n = fitAfter(g, w);
-    return `${UP(g)} leaves <b class="${n <= 30 ? "low" : ""}">${n}</b>`; }).join(" · ");
+// ---------- choose a secret ----------
+function howHTML() {
+  const m = S.joined ? S.joined.clock_seconds : 120, cl = m % 60 === 0 ? `${m / 60} minute${m === 60 ? "" : "s"}` : `${m} seconds`;
+  const ex = secret => colors(feedback("slate", secret)).map((c, i) => tileH("slate"[i], "s" + c)).join("");
+  return `<div class="hh"><h2>HOW TO PLAY</h2><button type="button" data-how="hide">Hide</button></div>` +
+    `<div class="step"><span class="num">1</span><div>You each hide a word and hunt the other's. Take turns guessing.</div></div>` +
+    `<div class="step"><span class="num">2</span><div><div><b>Every guess is colored twice</b>, and you both see both rows.</div>` +
+    `<div class="ex"><div><div class="lbl c-them">ON THEIR WORD</div><div class="tiles">${ex("whelp")}</div><div class="cap2 c-them">you learn</div></div>` +
+    `<div><div class="lbl c-you">ON YOUR WORD (EXAMPLE: CRANE)</div><div class="tiles">${ex("crane")}</div><div class="cap2 c-you">they learn · ${fmt(N_ALL)} → ${fitAfter("slate", "crane")}</div></div></div>` +
+    `<div class="sub">A good guess lights up <span class="c-them">their word</span> a lot and <span class="c-you">yours</span> very little.</div></div></div>` +
+    `<div class="step"><span class="num">3</span><div>First to find the other's word wins. ${S.maxG} guesses and ${cl} each.</div></div>` +
+    `<div class="step"><span class="num">4</span><div>Once per game each: <b>Smoke</b> hides a guess's colors on your word, <b>Probe</b> asks about one letter, <b>Swap</b> trades your word for one that fits what they've seen.</div></div>`;
 }
-$("secret").oninput = e => { e.target.value = e.target.value.replace(/[^a-z]/gi, ""); $("secreterr").textContent = ""; drawExposure(); };
-// typing in the guess box goes through the same path as the keyboard
-$("guess").oninput = e => { S.buf = e.target.value.toLowerCase().replace(/[^a-z]/g, "").slice(0, 5); $("msg").textContent = ""; render(); };
-$("guessform").onsubmit = e => { e.preventDefault(); key("Enter"); };
+function drawChoose() {
+  const o = S.opp || isBot() ? oppDn() : "your opponent";
+  $("chh1").textContent = `Pick a word ${o} will struggle to find.`;
+  $("chsub").textContent = `Any of the ${fmt(N_ALL)} Wordle answers. ${o[0].toUpperCase() + o.slice(1)} never sees it until the game ends.`;
+  $("howcol").innerHTML = S.howOpen ? `<div class="how">${howHTML()}</div>` : `<button type="button" class="ghost" data-how="show">How to play</button>`;
+  drawExposure();
+}
+function drawExposure() {
+  const inp = $("secret"), w = inp.value.trim().toLowerCase(), locked = inp.disabled;
+  $("stiles").innerHTML = Array.from({ length: 5 }, (_, i) =>
+    `<div class="tile big5${!locked && i === Math.min(w.length, 4) && document.activeElement === inp ? " cur" : ""}">${esc(UP(w[i] || ""))}</div>`).join("");
+  $("stbox").classList.toggle("off", locked);
+  $("secretbtn").textContent = w.length === 5 ? `Lock in ${UP(w)}` : "Lock in";
+  const el = $("expocard");
+  if (w.length < 5) { el.innerHTML = `<h2>HOW EXPOSED IS YOUR WORD?</h2><div class="say">Type 5 letters to see how many answers an opener leaves that look like your word.</div>`; return; }
+  if (!ANSWER_SET.has(w)) { el.innerHTML = `<h2>HOW EXPOSED IS ${esc(UP(w))}?</h2><div class="say">${esc(UP(w))} is not one of the ${fmt(N_ALL)} answers.</div>`; return; }
+  const ns = EXPOSE_OPENERS.map(g => [g, fitAfter(g, w)]);
+  el.innerHTML = `<div class="top"><h2>HOW EXPOSED IS ${esc(UP(w))}?</h2><span>answers left after one opener</span></div>` +
+    ns.map(([g, n]) => { const c = n <= 30 ? "var(--you)" : "var(--soft)";
+      return `<div class="erow"><span class="w">${UP(g)}</span><div class="tr"><i style="width:${Math.max(2, 100 * Math.log(Math.max(n, 1)) / Math.log(N_ALL))}%;background:${c}"></i></div><span class="v" style="color:${c}">${n}</span></div>`; }).join("") +
+    `<div class="say">A strong opener like ${UP(ns[0][0])} leaves ${ns[0][1] <= 30 ? "only " : ""}<b style="color:var(--you)">${ns[0][1]}</b> answers that look like ${UP(w)}. Rarer letters hold up longer.</div>`;
+}
 
+// ---------- game over ----------
+const tilesRow = (word, pat, extra) => `<div class="tiles">` + colors(pat).map((c, i) => tileH(word[i], "s" + c + (extra || ""))).join("") + `</div>`;
+function chartSVG(m) {
+  const H = S.hist, n = H.length, X0 = 60, X1 = 700, step = n > 1 ? (X1 - X0) / (n - 1) : 0;
+  const x = i => Math.round(X0 + i * step), y = v => Math.round(230 - 200 * Math.log(Math.max(v, 1)) / Math.log(N_ALL));
+  const foundKey = m.outcome.reason === "solved" && m.outcome.winner !== null ? (m.outcome.winner === S.name ? "them" : "you") : null;
+  const fs = step && step < 52 ? 10 : 12;
+  let s = `<svg viewBox="0 0 760 300" role="img" aria-label="Answers left for each word after each turn, log scale">`;
+  s += `<g stroke="#26282E" stroke-width="1">` + [N_ALL, 100, 10, 1].map(v => `<line x1="40" y1="${y(v)}" x2="730" y2="${y(v)}"></line>`).join("") + `</g>`;
+  s += `<g fill="#7C7E88" font-size="11" text-anchor="end">` + [N_ALL, 100, 10, 1].map(v => `<text x="32" y="${y(v) + 4}">${fmt(v)}</text>`).join("") + `</g>`;
+  for (const [k, col, mineLine] of [["them", "#3FBFAE", false], ["you", "#F08A3C", true]])
+    for (let i = 1; i < n; i++) {
+      const smk = H[i].smoked && (mineLine ? H[i].by === S.name : H[i].by !== S.name);   // a smoked guess leaves its own word's line flat
+      s += `<line x1="${x(i - 1)}" y1="${y(H[i - 1][k])}" x2="${x(i)}" y2="${y(H[i][k])}" stroke="${col}" stroke-width="3"${smk ? ` stroke-dasharray="5 5"` : ""}></line>`;
+    }
+  for (const [k, col] of [["them", "#3FBFAE"], ["you", "#F08A3C"]]) for (let i = 1; i < n; i++) s += `<circle cx="${x(i)}" cy="${y(H[i][k])}" r="5" fill="${col}"></circle>`;
+  s += `<circle cx="${x(0)}" cy="${y(N_ALL)}" r="6" fill="#ECECEE"></circle>`;
+  if (foundKey && n > 1) { const cx = x(n - 1), cy = y(H[n - 1][foundKey]); s += `<path d="M${cx - 8} ${cy - 8}l16 16M${cx + 8} ${cy - 8}l-16 16" stroke="${foundKey === "you" ? "#F08A3C" : "#3FBFAE"}" stroke-width="3"></path>`; }
+  s += `<text x="${x(0)}" y="18" font-size="13" font-weight="700" fill="#ECECEE" text-anchor="middle">${fmt(N_ALL)} each</text>`;
+  for (let i = 1; i < n; i++) {   // the higher dot gets its number above, the lower one below, so they never overlap
+    const t = H[i].them, yo = H[i].you, themAbove = y(t) <= y(yo);
+    const lt = foundKey === "them" && i === n - 1 ? "found" : fmt(t), ly = foundKey === "you" && i === n - 1 ? "found" : fmt(yo);
+    s += `<text x="${x(i)}" y="${themAbove ? y(t) - 10 : y(t) + 21}" font-size="13" font-weight="700" fill="#3FBFAE" text-anchor="middle">${lt}</text>`;
+    s += `<text x="${x(i)}" y="${themAbove ? y(yo) + 21 : y(yo) - 10}" font-size="13" font-weight="700" fill="#F08A3C" text-anchor="middle">${ly}</text>`;
+  }
+  // every x label sits on the same baseline, START included
+  s += `<text x="${x(0)}" y="276" font-size="${fs}" font-weight="700" fill="#ECECEE" text-anchor="middle">START</text>`;
+  for (let i = 1; i < n; i++) {
+    s += `<text x="${x(i)}" y="276" font-size="${fs}" font-weight="700" fill="#ECECEE" text-anchor="middle">${UP(H[i].word)}</text>`;
+    s += `<text x="${x(i)}" y="292" font-size="11" fill="#A4A6AF" text-anchor="middle">${H[i].by === S.name ? "You" : esc(dn(H[i].by))}</text>`;
+  }
+  return s + `</svg>`;
+}
+function momentHTML() {
+  const km = keyMomentInfo(S.hist); if (!km) return "";
+  let g = 0, idx = 0;
+  S.turns.forEach((t, i) => { if (t.kind === "guess" && ++g === km.i) idx = i + 1; });
+  const h = S.hist[km.i], mine = h.by === S.name, o = esc(dn(h.by)), W = `<b>${esc(UP(h.word))}</b>`;
+  const plural = n => `${fmt(n)} answer${n === 1 ? "" : "s"}`;
+  const text = km.k === "you"
+    ? `${mine ? "Your own guess" : `${o}'s`} ${W} took your word from ${plural(km.from)} to ${km.to}.` + (km.to === 1 && !mine ? ` From then on, ${o} could win on any turn.` : "")
+    : `${mine ? "Your" : `${o}'s`} ${W} took their word from ${plural(km.from)} to ${km.to}.` + (km.to === 1 && mine ? " From then on, you could win on any turn." : "");
+  return `<div class="moment"><div class="k">KEY MOMENT · TURN ${idx}</div><div class="m">${text}</div></div>`;
+}
+function boardHTML(them, mine) {
+  const rows = rowsInfo().map(o => {
+    const t = o.t;
+    if (t.kind !== "guess") return `<div class="g3 rw"><span>${chipH(t.by, true)}</span><div class="ev">${eventText(t)}</div></div>`;
+    const sm = t.smoked && t.by !== S.name;   // their word is known now, so show what a smoke hid
+    return `<div class="g3 rw${t.bad !== undefined ? " bad" : ""}"><span>${chipH(t.by, true)}</span><div style="display:flex;align-items:center">${tilesRow(t.word, feedback(t.word, them))}` +
+      `${sm ? `<span class="nt">was smoked</span>` : ""}</div>${tilesRow(t.word, t.p[S.name], t.smoked && t.by === S.name ? " smk" : "")}</div>`;
+  }).join("");
+  return `<div class="ocard fb"><div class="g3 hd"><span><span class="long">FINAL BOARD</span></span><span class="c-them">ON THEIR WORD <span class="long">(${UP(them)})</span></span><span class="c-you">ON YOUR WORD <span class="long">(${UP(mine)})</span></span></div>${rows}</div>`;
+}
+function scoreHTML(m) {
+  const names = [S.name, S.opp].filter(n => n in m.score);
+  const rule = { win: ["Win", "+10 to the winner"], speed: ["Speed", "+2 per unused guess, winner only"], clock: ["Clock", "+1 per full 15 s left"], cover: ["Cover", "log2 of answers left for your word"] };
+  return `<div class="ocard"><h2>GAME SCORE</h2><div class="sc"><span class="hd"></span>` +
+    names.map(n => `<span class="hd">${n === S.name ? "You" : esc(dn(n))}</span>`).join("") +
+    ["win", "speed", "clock", "cover"].map(k => `<span><span>${rule[k][0]}</span><span class="rule">${rule[k][1]}</span></span>` +
+      names.map(n => `<span class="v">${m.score[n][k]}</span>`).join("")).join("") +
+    `<span class="tot">Total</span>` + names.map(n => `<span class="tot v">${m.score[n].total}</span>`).join("") + `</div></div>`;
+}
+function matchStats() {
+  const t = S.results || S.match, me = t[S.name] || 0, op = t[S.opp] || 0, d = me - op;
+  return { me, op, d, verdict: d === 0 ? "The match is a draw." : d > 0 ? "You win the match!" : `${esc(dn(S.opp))} wins the match.` };
+}
+function matchHTML(final) {
+  const { me, op, d, verdict } = matchStats(), sum = me + op;
+  const line = d === 0 ? "The match is tied." : d < 0 ? `You trail by ${-d}.` : `You lead by ${d}.`;
+  return `<div class="ocard"><h2>${final ? "MATCH RESULT" : `MATCH · AFTER GAME ${S.last.game} OF ${S.games}`}</h2>` +
+    `<div class="mline"><span>You</span><b>${me}</b></div><div class="mbar"><i style="width:${sum ? 100 * me / sum : 0}%"></i></div><div class="mline"><span>${esc(dn(S.opp))}</span><b>${op}</b></div>` +
+    `<div class="s13" style="margin-top:8px;color:var(--muted)">${final ? verdict : line + " Points from both games add up."}</div></div>`;
+}
+function firstOf(game) {   // the first player to join moves first in game 1, then it alternates
+  return ((game - 1) % 2 === 0) === (S.pid ? S.pid === "p1" : true);
+}
+function overHead(m) {
+  const o = m.outcome, r = resultParts(o), won = o.winner === S.name, opp = esc(dn(S.opp));
+  let turnNo = 0; S.turns.forEach((t, i) => { if (t.kind === "guess") turnNo = i + 1; });
+  let h1;
+  if (o.reason === "solved") h1 = won ? `You found ${opp}'s word on turn ${turnNo}.` : `${opp} found your word on turn ${turnNo}.`;
+  else if (o.reason === "defended") h1 = won ? "Your word held up better." : "Their word held up better.";
+  else if (o.reason === "flag") h1 = won ? `${opp} ran out of time.` : "You ran out of time.";
+  else if (o.reason === "forfeit") h1 = won ? `${opp} left. You win by forfeit.` : "You left.";
+  else h1 = "No one found the other's word.";
+  return { eb: r.head === "Draw" ? "DRAW" : `${r.head.toUpperCase()} · ${String(o.reason).toUpperCase()}`, h1,
+           col: r.head === "You won" ? "var(--ok)" : r.head === "Draw" ? "var(--muted)" : "var(--you)" };
+}
+function nextCardHTML(m) {
+  if (m.game < S.games && !S.finished) {
+    const g = m.game + 1, first = firstOf(g) ? "You go first" : `${esc(dn(S.opp))} goes first`;
+    return `<div class="nextcard"><div class="r"><span>Up next: <b>Game ${g} of ${S.games}</b></span><span>${first}</span></div>` +
+      `<button type="button" class="go" id="startnext"${S.held ? "" : " disabled"}>Start game ${g} →<small id="autoin"></small></button>` +
+      `<div class="s13">Stays here until you're ready.</div></div>`;
+  }
+  if (S.results) { const s = matchStats();
+    return `<div class="nextcard"><div class="eyebrow" style="color:var(--muted)">MATCH RESULT</div><b style="font:700 26px var(--disp)">${s.verdict}</b><div class="s13">${s.me} to ${s.op} over ${S.games} game${S.games === 1 ? "" : "s"}.</div></div>`; }
+  return `<div class="nextcard"><div class="r"><b>Match over</b></div><div class="s13">Adding up the match…</div></div>`;
+}
+function drawOver() {
+  const el = $("overbody"), m = S.last;
+  if (!m) {
+    el.innerHTML = `<div class="ovmsg"><div class="eyebrow">FORFEIT</div><h1 style="margin:6px 0 10px;font:700 30px var(--disp)">${esc(dn(S.left || S.opp))} left.</h1><div class="muted">You win by forfeit.</div></div>`;
+    return;
+  }
+  const them = m.secrets[S.opp] || "", mine = m.secrets[S.name] || "", hd = overHead(m), o = m.outcome;
+  const theirNote = o.reason === "solved" && o.winner === S.name ? "FOUND" : `${fmt(lastCount("them"))} LEFT AT THE END`;
+  const yourNote = o.reason === "solved" && o.winner !== S.name ? "FOUND" : `${fmt(lastCount("you"))} LEFT AT THE END`;
+  const sec = (w, cls, lbl) => `<div class="${cls}"><div class="lbl ${cls === "t" ? "c-them" : "c-you"}">${lbl}</div><div class="tiles">${[...w].map(c => tileH(c, "")).join("")}</div></div>`;
+  const final = m.game >= S.games || S.finished;
+  const dm = AUTO ? demoEnd(m, hd) : null;
+  if (dm) { hd.eb = dm.eb; hd.h1 = dm.h1; }
+  el.innerHTML =
+    `<section class="hero"><div class="l"><div><div class="eyebrow" style="color:${hd.col}">${esc(hd.eb)}</div><h1>${hd.h1}</h1>${dm && dm.why ? `<p class="why">${dm.why}</p>` : ""}</div>` +
+    `<div class="secrets">${sec(them, "t", `THEIR WORD · ${theirNote}`)}${sec(mine, "y", `YOUR WORD · ${dm && dm.yourNote || yourNote}`)}</div></div>${AUTO ? demoActsHTML() : nextCardHTML(m)}</section>` +
+    `<section class="ovcols"><div class="ovmain"><div class="ocard"><div class="ctop"><h2>ANSWERS LEFT AFTER EACH TURN</h2>` +
+    `<div class="lgd"><span><i style="background:#3FBFAE"></i>their word</span><span><i style="background:#F08A3C"></i>your word</span><span>log scale</span></div></div>` +
+    `<div class="chartwrap">${chartSVG(m)}</div></div>${momentHTML()}${boardHTML(them, mine)}</div>` +
+    `<aside class="ovside">${scoreHTML(m)}${final && !S.results ? "" : matchHTML(final)}</aside></section>`;
+  updateNext();
+}
+function updateNext() {
+  const b = $("startnext"); if (!b) return;
+  b.disabled = !S.held;
+  if (S.held) $("autoin").textContent = `auto-picks in ${Math.max(0, Math.ceil((S.held.end - Date.now()) / 1000))} s`;
+}
+
+// ---------- events ----------
+$("secret").oninput = e => { e.target.value = e.target.value.replace(/[^a-z]/gi, "").toLowerCase(); $("secreterr").textContent = ""; drawExposure(); };
+$("secret").onfocus = $("secret").onblur = () => drawExposure();
+// typing in the guess box goes through the same path as the keyboard
+$("guess").oninput = e => { S.buf = e.target.value.toLowerCase().replace(/[^a-z]/g, "").slice(0, 5); say(""); render(); };
+$("guessform").onsubmit = e => { e.preventDefault(); key("Enter"); };
+$("kb").onclick = e => { const b = e.target.closest("button[data-k]"); if (b) key(b.dataset.k); };
+
+const closeMenu = () => { $("menu").classList.add("hidden"); $("menubtn").setAttribute("aria-expanded", "false"); };
 document.addEventListener("keydown", e => {
-  if (S.phase !== "play" || e.target === $("guess") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "Escape") closeMenu();
+  if (document.body.classList.contains("autorun")) return;   // the demo is playing: keys do nothing
+  if (S.phase !== "play" || e.target === $("guess") || e.metaKey || e.ctrlKey || e.altKey || $("rules").open) return;
+  if (e.target.closest && e.target.closest("#pwpanel, #menu")) return;   // let Enter/Space work on the buttons there
   if (!/^([a-z]|Enter|Backspace|Escape)$/i.test(e.key)) return;   // leave F5, Tab, etc. alone
   key(e.key); e.preventDefault();
 });
+document.addEventListener("click", e => { if (!e.target.closest(".menuwrap")) closeMenu(); });
+$("joinhow").innerHTML = (() => {
+  const ex = secret => colors(feedback("slate", secret)).map((c, i) => tileH("slate"[i], "s" + c)).join("");
+  return `<div class="hh"><h2>HOW IT WORKS</h2></div>` +
+    `<div class="step"><span class="num">1</span><div>You each hide a word and take turns guessing the other's.</div></div>` +
+    `<div class="step"><span class="num">2</span><div><b>Every guess is colored twice</b>, and you both see both rows.` +
+    `<div class="ex"><div><div class="lbl c-them">ON THEIR WORD</div><div class="tiles">${ex("whelp")}</div></div>` +
+    `<div><div class="lbl c-you">ON YOUR WORD</div><div class="tiles">${ex("crane")}</div></div></div></div></div>` +
+    `<div class="step"><span class="num">3</span><div>First to find the other's word wins. Once per game: Smoke, Probe or Swap.</div></div>`;
+})();
+$("copybtn").onclick = async () => {
+  const t = $("shareurl").textContent;
+  try { await navigator.clipboard.writeText(t); $("copybtn").textContent = "Copied"; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($("shareurl")); const g = getSelection(); g.removeAllRanges(); g.addRange(r); $("copybtn").textContent = "Press Ctrl+C"; }
+  setTimeout(() => $("copybtn").textContent = "Copy", 2000);
+};
 $("joinform").onsubmit = e => {
   e.preventDefault();
   const name = $("name").value.trim();
@@ -633,58 +1269,96 @@ $("secretform").onsubmit = e => {
   $("secretbtn").disabled = true;
   ws.send(JSON.stringify({ type: "secret", word: w }));
 };
-$("palette").onclick = e => { document.body.classList.toggle("hc"); e.target.blur(); };
+$("pickbtn").onclick = () => {
+  if ($("secret").disabled) return;
+  $("secret").value = ANSWERS[Math.floor(Math.random() * N_ALL)]; drawExposure();
+  $("secretform").requestSubmit();
+};
+$("howcol").onclick = e => { const b = e.target.closest("[data-how]"); if (b) { S.howOpen = b.dataset.how === "show"; drawChoose(); } };
+$("rulesbody").onclick = e => { if (e.target.closest("[data-how]")) $("rules").close(); };
+$("howbtn").onclick = () => { closeMenu(); $("rulesbody").innerHTML = howHTML().replace(">Hide<", ">Close<"); $("rules").showModal(); };
+$("menubtn").onclick = () => { const open = $("menu").classList.toggle("hidden") === false; $("menubtn").setAttribute("aria-expanded", String(open)); };
+$("palette").onclick = e => { const on = document.body.classList.toggle("hc"); $("palette").setAttribute("aria-pressed", String(on)); e.currentTarget.blur(); };
 $("pw-smoke").onclick = () => power("smoke");
-$("pw-probe").onclick = () => { S.panel = S.panel === "probe" ? null : "probe"; $("pwpanel").innerHTML = ""; render();
-                                const i = $("probeletter"); if (i) i.focus(); };
-$("pw-swap").onclick = () => { S.panel = S.panel === "swap" ? null : "swap"; $("pwpanel").innerHTML = ""; render(); };
+$("pw-probe").onclick = () => { S.panel = S.panel === "probe" ? null : "probe"; render(); };
+$("pw-swap").onclick = () => { S.panel = S.panel === "swap" ? null : "swap"; render(); };
 $("pwpanel").onclick = e => {
-  const b = e.target.closest("button"); if (!b) return;
+  const b = e.target.closest("button");
+  if (!b) return;
   if (b.hasAttribute("data-close")) { S.panel = null; render(); }
-  else if (b.dataset.swap) power("swap", { word: b.dataset.swap });
+  else if (b.dataset.letter) { S.probeSel = b.dataset.letter; render(); }
+  else if (b.id === "swapgo") { if (S.swapSel) power("swap", { word: S.swapSel }); }
   else if (b.id === "probego") {
     const l = ($("probeletter").value || "").toLowerCase();
-    if (!/^[a-z]$/.test(l)) { $("msg").textContent = "type one letter"; return; }
+    if (!/^[a-z]$/.test(l)) { say("pick a letter"); return; }
     power("probe", { letter: l });
   }
 };
-$("pwpanel").onkeydown = e => { if (e.key === "Enter" && e.target.id === "probeletter") { e.preventDefault(); $("probego").click(); } e.stopPropagation(); };
+$("pwpanel").onchange = e => { if (e.target.name === "swap") { S.swapSel = e.target.value; render(); } };
+$("overbody").onclick = e => { if (e.target.closest("#startnext")) releaseNext(); };
 // ---- ?auto=1&demo=N (python -m demo.showcase): the page plays your side by itself, slowly,
 // and says what is happening. Power-ups are used where they help, as a player would.
+// Pause, Next step and the speed button only change how long the page waits; Take over stops it.
 const QS = new URLSearchParams(location.search);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const AUTO = QS.has("auto");
 const DEMO_N = Number(QS.get("demo")) || 1;
 const CHECK = AUTO && DEMO_N === 2;  // demo 2: check every color against the page's own rules
 const DEMOS = {
-  1: { secret: "marry",
+  1: { secret: "marry", title: "A WHOLE GAME",
        intro: "<b>Demo 1 · a whole game.</b> You against the real bot, played for you, slowly. " +
               "Each guess is colored on both words, so every guess also gives yours away. Watch Smoke, Probe and Swap come up as the game goes." },
-  2: { secret: "macho", first: "scapa",
+  2: { secret: "macho", first: "scapa", title: "A BUG CAUGHT",
        intro: "<b>Demo 2 · a check that catches a wrong result.</b> This server colors guesses with an injected bug: extra copies " +
               "of a letter also turn yellow. The page checks every color on your word against its own copy of the rules." },
-  3: { secret: "qajaq", noSwap: true,
+  3: { secret: "qajaq", noSwap: true, title: "THE BOT GIVES UP",
        intro: "<b>Demo 3 · a case the bot can't handle.</b> For this demo only, you may hide any legal word. You hide " +
               "<b>QAJAQ</b>: legal, but not an everyday word, so the bot doesn't know it." },
 };
 const D = DEMOS[DEMO_N] || DEMOS[1];
 const READ = 3600, PAUSE = 1600, TYPE = 320;  // ms: time to read a caption, a beat, a letter
 const SWAP_AT = 15;  // swap once the bot has your word down to this many
+const AP = { paused: false, speed: 1, skip: false, stopped: false, step: 0 };
+const STOP = { stop: true };  // thrown to unwind the autoplay when you take over
 let botLine = "", botLineLeft = 0;  // a line about the bot's move, shown under the next 2 captions
 let ended = false;  // once the game is over, the final caption stays
-function note(step, html) {
-  if (ended && step !== "Done") return;
+// where the "all demos" hub lives, if we were started from it
+const HUB_ORIGIN = (() => { try { const h = QS.get("hub"); return h && /^https?:\/\//.test(h) ? new URL(h).origin : ""; } catch (e) { return ""; } })();
+
+// a wait that Pause holds, Next step cuts short (until the next caption), the speed button scales, and Take over ends
+async function nap(ms) {
+  let left = ms;
+  while (left > 0) {
+    if (AP.stopped) throw STOP;
+    if (AP.skip) return;
+    if (AP.paused) { await sleep(100); continue; }
+    await sleep(50); left -= 50 * AP.speed;
+  }
+  if (AP.stopped) throw STOP;
+}
+async function tick(ms) { await sleep(ms); if (AP.stopped) throw STOP; }  // waiting on the server, not on the reader
+
+const KINDS = { "": ["INTRO", "var(--soft)"], "Your word": ["YOUR WORD", "var(--you)"], Guess: ["GUESS", "var(--soft)"], Smoke: ["SMOKE", "var(--soft)"],
+  Probe: ["PROBE", "var(--them)"], Swap: ["SWAP", "var(--you)"], Caught: ["CAUGHT", "var(--err)"], Done: ["DONE", "var(--ok)"] };
+function paint(kind, html, next, extra) {
+  const k = KINDS[kind] || [UP(kind), "var(--soft)"];
+  $("dn-body").innerHTML = `<div class="dn-kind" style="color:${k[1]}">${k[0]}</div><div class="dn-text">${html}</div>` +
+    (extra ? `<div class="dn-bot">${extra}</div>` : "") + (next ? `<div class="dn-next">Next: ${next}</div>` : "");
+  $("demonote").classList.toggle("hidden", S.phase === "over");
+}
+function note(step, html, next) {
+  if (AP.stopped || (ended && step !== "Done")) return;
   if (step === "Done") ended = true;
-  const extra = botLineLeft-- > 0 ? `<div class="muted" style="margin-top:6px">${botLine}</div>` : "";
-  $("demonote").innerHTML = (step ? `<b class="step">${step}</b>` : "") + html + extra;
-  $("demonote").classList.remove("hidden");
+  AP.skip = false;  // every caption is a new step
+  $("dn-step").textContent = `step ${++AP.step}`;
+  paint(step, html, next, botLineLeft-- > 0 ? botLine : "");
 }
 function hint(k) { for (const x of ["smoke", "probe", "swap"]) $("pw-" + x).classList.toggle("hint", x === k); }
-async function myMove() { while (!S.over && (!myTurn() || S.pending)) await sleep(120); return !S.over && !S.finished; }
+async function myMove() { while (!S.over && (!myTurn() || S.pending)) await tick(120); return !S.over && !S.finished; }
 async function typeGuess(word) {
-  for (const ch of word) { key(ch); await sleep(TYPE); }
-  await sleep(PAUSE / 2); key("Enter");
-  while (S.pending) await sleep(80);
+  for (const ch of word) { key(ch); await nap(TYPE); }
+  await nap(PAUSE / 2); key("Enter");
+  while (S.pending) await tick(80);
 }
 const myProbes = () => S.turns.filter(t => t.kind === "probe" && t.by === S.name).map(t => [t.letter, t.present]);
 function nextGuess() {
@@ -693,59 +1367,62 @@ function nextGuess() {
   return { word: c.length ? splitBest(c) : ["champ", "dying", "round", "pluck"].find(w => !guessed.has(w)), n: c.length };
 }
 async function doGuess(word, why) {
-  note("Guess", why); await sleep(PAUSE); await typeGuess(word);
+  note("Guess", why, "the colors on both words."); await nap(PAUSE); await typeGuess(word);
 }
 async function doSmokeGuess(word) {
   note("Smoke", "Every guess gives your own word away too. <b>Smoke</b> hides your next guess's colors on <i>your</i> word from the bot. " +
-    "It isn't a turn: you still guess.");
-  hint("smoke"); await sleep(READ); power("smoke"); while (!S.armed) await sleep(80); hint(null);
+    "It isn't a turn: you still guess.", "your guess, with its colors hidden from the bot.");
+  hint("smoke"); await nap(READ); power("smoke"); while (!S.armed) await tick(80); hint(null);
   await typeGuess(word);
-  note("Smoke", `The bot saw ${UP(word)}'s colors on its own word only, so your word's count didn't move.`);
-  await sleep(READ);
+  note("Smoke", `The bot saw ${UP(word)}'s colors on its own word only, so your word's count didn't move.`, "the bot's reply, then your next move.");
+  await nap(READ);
 }
 async function doProbe() {
   const c = theirCandidates(S.turns, S.opp, myProbes());
   const asked = myProbes().map(x => x[0]).concat(S.turns.filter(t => t.kind === "guess").flatMap(t => [...t.word]));
   const l = probeLetter(c, asked);
   note("Probe", `${c.length} words still fit theirs. <b>Probe</b>: is <b>${UP(l)}</b> in their word? Only you hear the answer. ` +
-    "It uses this turn, but not one of your 7 guesses.");
-  hint("probe"); await sleep(READ);
-  $("pw-probe").click(); await sleep(PAUSE / 2);
-  $("probeletter").value = l; await sleep(PAUSE);
+    "It uses this turn, but not one of your 7 guesses.", "the answer, which only you see.");
+  hint("probe"); await nap(READ);
+  $("pw-probe").click(); await nap(PAUSE / 2);
+  $("probeletter").value = l; await nap(PAUSE);
   $("probego").click();
-  while (!S.pw.probe && !S.over && !S.finished) await sleep(80);
+  while (!S.pw.probe && !S.over && !S.finished) await tick(80);
   hint(null);
   const p = myProbes().find(x => x[0] === l);
   if (p) note("Probe", `${UP(l)} is <b>${p[1] ? "in" : "not in"}</b> their word: ${c.length} → ` +
-    `${theirCandidates(S.turns, S.opp, myProbes()).length} words. The bot learned nothing.`);
-  await sleep(READ);
+    `${theirCandidates(S.turns, S.opp, myProbes()).length} words. The bot learned nothing.`, "your next guess, using what the probe told you.");
+  await nap(READ);
 }
 async function doSwap(opts) {
   const n = S.cands[S.name], old = S.mySecret;
   note("Swap", `The bot has your word down to <b>${fmt(n)}</b>. <b>Swap</b> trades ${UP(old)} for another answer that fits every ` +
-    `color it has seen, so nothing it learned is false, but a guess at ${UP(old)} no longer wins. Uses this turn, not a guess.`);
-  hint("swap"); await sleep(READ);
-  $("pw-swap").click(); await sleep(READ);
+    `color it has seen, so nothing it learned is false, but a guess at ${UP(old)} no longer wins. Uses this turn, not a guess.`, "pick an answer that still fits.");
+  hint("swap"); await nap(READ);
+  $("pw-swap").click(); await nap(READ);
   const pick = opts[Math.floor(opts.length / 2)];
   const b = $("pwpanel").querySelector(`[data-swap="${pick}"]`);
   if (b) { b.scrollIntoView({ block: "nearest" }); b.classList.add("hint"); }
-  await sleep(PAUSE);
+  await nap(PAUSE);
   power("swap", { word: pick });
-  while (!S.pw.swap && !S.over && !S.finished && S.pending) await sleep(80);
+  while (!S.pw.swap && !S.over && !S.finished && S.pending) await tick(80);
   hint(null);
-  if (S.pw.swap) note("Swap", `Your word is now <b>${UP(pick)}</b>. The bot is told you swapped, not to what.`);
+  if (S.pw.swap) note("Swap", `Your word is now <b>${UP(pick)}</b>. The bot is told you swapped, not to what. Every color it saw still fits ${UP(pick)}.`, "the bot's reply, then your next guess.");
   else { S.panel = null; render(); note("Swap", `The server refused: ${esc($("msg").textContent)}`); S.pw.swap = true; }
-  await sleep(READ);
+  await nap(READ);
 }
 async function autoplay() {
-  note("", D.intro); await sleep(READ + 800);
+  try { await autoplayRun(); } catch (e) { if (e !== STOP) throw e; }
+}
+async function autoplayRun() {
+  note("", D.intro, `you hide ${UP(D.secret)}.`); await nap(READ + 800);
   connect("you");
-  while (S.phase !== "choose") await sleep(100);
-  note("Your word", `You hide <b>${UP(D.secret)}</b>. The bot hides a word too. You hunt each other's.`);
-  await sleep(PAUSE);
-  for (const ch of D.secret) { $("secret").value += ch; drawExposure(); await sleep(TYPE); }
-  await sleep(PAUSE); $("secretform").requestSubmit();
-  while (S.phase !== "play") await sleep(100);
+  while (S.phase !== "choose") await tick(100);
+  note("Your word", `You hide <b>${UP(D.secret)}</b>. The bot hides a word too. You hunt each other's.`, "your first guess.");
+  await nap(PAUSE);
+  for (const ch of D.secret) { $("secret").value += ch; drawExposure(); await nap(TYPE); }
+  await nap(PAUSE); $("secretform").requestSubmit();
+  while (S.phase !== "play") await tick(100);
   let k = 0;
   while (await myMove()) {
     const opts = D.noSwap || S.pw.swap ? [] : swapOptions(S.mySecret, S.shownMine, S.oppProbes);
@@ -753,7 +1430,7 @@ async function autoplay() {
       await doGuess(D.first, CHECK
         ? `Guess <b>${UP(D.first)}</b>. On your word MACHO (one A), the rules color it <b>-YY--</b>. Watch what the server sends.`
         : `Guess <b>${UP(D.first)}</b>.`);
-      if (CHECK) await sleep(READ + 2500);  // time to read what the check caught
+      if (CHECK) await nap(READ + 2500);  // time to read what the check caught
     }
     else if (!S.pw.smoke) await doSmokeGuess(k === 0 ? "slate" : nextGuess().word);
     else if (opts.length && S.cands[S.name] <= SWAP_AT) await doSwap(opts);
@@ -765,6 +1442,85 @@ async function autoplay() {
     k++;
   }
 }
+// the buttons on the caption card
+function takeOver() {
+  if (AP.stopped || ended) return;
+  AP.stopped = true; hint(null);
+  document.body.classList.remove("autorun");
+  $("demonote").classList.add("mine"); $("dn-step").textContent = "";
+  paint("You're playing", "The demo has stopped. Finish the game yourself. The bot is still playing for real, and your clock is running.");
+  render();
+}
+$("dn-pause").onclick = () => {
+  AP.paused = !AP.paused; $("dn-pause").textContent = AP.paused ? "Resume" : "Pause";
+  const b = $("dn-body"), old = b.querySelector(".dn-paused");
+  if (old) old.remove();
+  if (AP.paused) b.insertAdjacentHTML("beforeend", `<div class="dn-paused">Paused. The game clock keeps running.</div>`);
+};
+$("dn-next").onclick = () => { AP.skip = true; if (AP.paused) $("dn-pause").click(); };
+$("dn-speed").onclick = () => { const s = [1, 2, 0.5]; AP.speed = s[(s.indexOf(AP.speed) + 1) % s.length]; $("dn-speed").textContent = `${AP.speed}×`; };
+$("demonote").onclick = e => { if (e.target.closest("[data-take]")) takeOver(); };
+if (AUTO) {
+  document.body.classList.add("autorun");
+  $("dn-title").textContent = `DEMO ${DEMO_N} · ${D.title}`;
+  $("demochip").textContent = `DEMO ${DEMO_N}`; $("demochip").classList.remove("hidden");
+}
+// the word panels say what changed (demo only)
+function demoPanels() {
+  const last = S.turns.filter(t => t.kind === "guess").pop(), bot = esc(dn(S.opp)), T = $("hthem"), Y = $("hyou");
+  const n = theirCands().length, probed = S.turns.some(t => t.kind === "probe" && t.by === S.name);
+  T.textContent = last && last.by === S.opp && last.smoked ? `${dn(S.opp)} smoked ${UP(last.word)}: no new colors on its word.`
+    : probed && n < lastCount("them") ? `Your probe narrowed it to ${fmt(n)} for you, privately.` : "Lower is better for you.";
+  Y.textContent = S.pw.swap && S.swapFrom ? `Swap moved you off ${UP(S.swapFrom)} on turn ${S.pwTurn.swap}.`
+    : last && last.by === S.name && last.smoked ? `You smoked ${UP(last.word)}: ${dn(S.opp)} saw nothing of it on your word.` : "Higher is better for you.";
+}
+// the demo's end screen: what happened, and real places to go next
+const badRows = () => S.turns.filter(t => t.kind === "guess" && t.bad !== undefined);
+function theirBad(m) {   // rows whose colors on THEIR word break the rules, now that it is revealed
+  let bad = 0;
+  for (const t of S.turns) if (t.kind === "guess" && t.p[S.opp] !== null && t.p[S.opp] !== feedback(t.word, m.secrets[S.opp])) bad++;
+  return bad;
+}
+function forfeitWhy() {
+  return DEMO_N === 3
+    ? "No word the bot knows fits QAJAQ's colors, so it can't choose a guess: it gave up and left, and you win by forfeit. " +
+      `(Normal games only allow the ${fmt(N_ALL)} answers as secrets, so this can't happen there.)`
+    : DEMO_N === 2 ? "The bot's wrong colors contradicted each other: no word fits them, so it gave up and left. You win by forfeit, " +
+      "but the real win is the check that caught the bug on the first guess."
+    : "The bot left: you win by forfeit.";
+}
+function demoEnd(m, hd) {
+  if (AP.stopped) return null;  // you finished it yourself: the normal ending
+  const o = m.outcome, r = resultParts(o), won = o.winner === S.name, bot = esc(dn(S.opp)), mine = UP(m.secrets[S.name] || D.secret);
+  const quit = o.reason === "forfeit" && won;
+  const eb = quit ? "YOU WON · BOT GAVE UP" : hd.eb;
+  if (DEMO_N === 3 && quit) {
+    const lb = S.turns.filter(t => t.kind === "guess" && t.by === S.opp).pop();
+    return { eb, h1: `No word ${bot} knows fits ${mine}.`, yourNote: `NOT IN ${bot.toUpperCase()}'S WORD LIST`,
+      why: `${lb ? `After ${esc(UP(lb.word))}, ` : ""}${bot}'s list of possible words for yours was empty, so it couldn't choose a guess and left. You win by forfeit. ` +
+           `Normal games only allow the ${fmt(N_ALL)} answers as secrets, so this can't happen there.` };
+  }
+  if (DEMO_N === 2 && badRows().length) {
+    const b = badRows(), tb = theirBad(m);
+    return { eb, h1: "The page caught the server's wrong colors.",
+      why: `The check flagged ${b.length} row${b.length === 1 ? "" : "s"} where the server's colors on your word broke the rules, starting on turn ${S.turns.indexOf(b[0]) + 1}. ` +
+        `With ${bot}'s word revealed, it also checked every color on that word: ${tb} more wrong. ` +
+        (quit ? `${bot}, fed the same wrong colors, ended up with no word that fit them, so it gave up and you win by forfeit.` : esc(r.why.charAt(0).toUpperCase() + r.why.slice(1)) + ".") };
+  }
+  const pw = [["smoke", "Smoke"], ["probe", "Probe"], ["swap", "Swap"]].filter(([k]) => S.pwTurn[k]).map(([k, n]) => `${n} on turn ${S.pwTurn[k]}`);
+  return { eb, h1: hd.h1, why: `That was a whole game against ${bot}.${pw.length ? ` You used ${pw.join(", ")}.` : ""}` };
+}
+function demoActsHTML() {
+  if (!HUB_ORIGIN) return "";   // no hub to go back to
+  const go = p => `${HUB_ORIGIN}${p}?go=1`, n = DEMO_N;
+  const A = {
+    next: [go(`/duel/demo/${n + 1}`), `Watch demo ${n + 1}`], bot: [go("/duel/bot"), "Play the bot yourself"], friend: [go("/duel/friend"), "Play a friend"],
+    replay: [go(`/duel/demo/${n}`), `Replay demo ${n}`], all: [HUB_ORIGIN + "/", "All demos"] };
+  const order = n < 3 ? ["next", "bot", "friend", "replay", "all"] : ["bot", "friend", "replay", "all"];
+  const a = k => `<a href="${esc(A[k][0])}">${A[k][1]}</a>`;
+  return `<div class="acts"><h2 class="cap">${n < 3 ? `DEMO ${n} OF 3 DONE` : "ALL 3 DEMOS WATCHED"}</h2>` +
+    `<a class="go" href="${esc(A[order[0]][0])}">${A[order[0]][1]}</a>${a(order[1])}<div class="grid">${order.slice(2).map(a).join("")}</div></div>`;
+}
 // what the bot did, and demo 2's checks, shown under the caption
 function autoEvent(m) {
   if (!AUTO) return;
@@ -775,29 +1531,15 @@ function autoEvent(m) {
   if (CHECK && m.type === "guessed") {
     const t = S.turns[S.turns.length - 1], right = feedback(m.word, S.mySecret), got = m.patterns[S.name];
     if (got !== null && got !== right) {
-      t.bad = right;
-      const sh = c => colors(c).map(x => "-YG"[x]).join("");
-      note("Caught", `The server colored ${UP(m.word)} <b>${sh(got)}</b> on your word ${UP(S.mySecret)}; the rules say ` +
-        `<b>${sh(right)}</b>. The row is outlined. The bot got the server's colors too, so its picture of your word is now wrong.`);
+      t.bad = right; render();
+      note("Caught", `The server's colors on your word ${UP(S.mySecret)} don't match the rules for ${UP(m.word)}. The row is outlined: ` +
+        `<b>Server sent</b> against <b>Rules say</b>, with the letters that disagree marked. The bot got the server's colors too.`, "your next guess.");
     }
   }
-  const forfeitWhy = () => (DEMO_N === 3
-    ? "No word the bot knows fits QAJAQ's colors, so it can't choose a guess: it gave up and left, and you win by forfeit. " +
-      "(Normal games only allow answers as secrets, so this can't happen there.)"
-    : DEMO_N === 2 ? "The bot's wrong colors contradicted each other: no word fits them, so it gave up and left. You win by forfeit, " +
-      "but the real win is the check that caught the bug on the first guess."
-    : "The bot left: you win by forfeit.");
   if (m.type === "left") note("Done", forfeitWhy());
   if (m.type === "game_over") {
-    let extra = "";
-    if (CHECK) {
-      let bad = 0;
-      for (const t of S.turns) if (t.kind === "guess" && t.p[S.opp] !== null && t.p[S.opp] !== feedback(t.word, m.secrets[S.opp])) bad++;
-      extra = ` With their word revealed, the page also checked every color on it: ${bad} more wrong.`;
-    }
     const r = resultParts(m.outcome);
-    if (m.outcome.reason === "forfeit") note("Done", forfeitWhy() + extra);
-    else note("Done", `<b>${r.head}</b>: ${esc(r.why)}.${extra} Back to <b>all demos</b> for the others, or to play the bot yourself.`);
+    note("Done", m.outcome.reason === "forfeit" ? forfeitWhy() : `<b>${r.head}</b>: ${esc(r.why)}.`);
   }
 }
 if (AUTO) autoplay();
@@ -806,7 +1548,10 @@ setInterval(() => {
   if (S.phase === "choose") {
     const live = !$("secret").disabled;
     const s = Math.max(0, Math.ceil((S.secretEnd - Date.now()) / 1000));
-    $("info").innerHTML = `${gameOf()}${live ? ` · <b>${s} s</b> left to choose` : ""}`;
+    setHTML($("right"), live ? `<span class="chip choose">CHOOSE <b>${mmss(s)}</b></span>` : "");
+  }
+  if (S.phase === "over" && S.held) {
+    if (S.held.end - Date.now() <= 5000) releaseNext(); else updateNext();
   }
   drawClocks();
 }, 200);
